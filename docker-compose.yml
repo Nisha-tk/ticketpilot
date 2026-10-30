@@ -1,0 +1,11 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ticketpilot
+      POSTGRES_PASSWORD: ticketpilot
+      POSTGRES_DB: ticketpilot
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
