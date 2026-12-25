@@ -5,7 +5,7 @@ from sqlalchemy import pool
 from ticketpilot.core.config import settings
 from ticketpilot.models.base import Base
 from alembic import context
-from src.ticketpilot.models import *
+from ticketpilot.models import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

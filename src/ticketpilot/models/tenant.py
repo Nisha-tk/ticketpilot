@@ -3,7 +3,7 @@ import uuid
 from typing import TYPE_CHECKING
 from sqlalchemy.orm import Mapped , mapped_column , relationship
 
-from src.ticketpilot.models.base import Base
+from ticketpilot.models.base import Base
 
 
 

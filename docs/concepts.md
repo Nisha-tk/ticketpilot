@@ -53,3 +53,12 @@ Multi-tenancy means multiple customers (tenants) use the same application while 
 - SQLAlchemy + Psycopg send queries to the PostgreSQL server and receive results.
 
 **Key takeaway:** PostgreSQL is the server; psql, pgAdmin, DBeaver and our application are clients that communicate with it.
+
+
+Method	Purpose
+db.add(obj)	Stage a new object to be inserted (writes on flush or commit)
+db.flush()	Send the pending changes to the database, but don’t finalize them
+db.commit()	Finalize everything, so the changes become permanent
+db.scalars(query)	Run a SELECT and return many objects
+db.scalar(query)	Run a SELECT and return one object, or None
+db.execute(query)	Run a query and return raw rows (tuples)
