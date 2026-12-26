@@ -35,6 +35,12 @@ class TicketFilter(BaseModel):
     created_to: datetime | None = None
 
 
+# A matching ticket with its similarity score (higher = closer in meaning)
+class SimilarTicket(BaseModel):
+    ticket: TicketRead
+    score: float
+
+
 # One page of tickets plus the total matches
 class TicketPage(BaseModel):
     items: list[TicketRead]

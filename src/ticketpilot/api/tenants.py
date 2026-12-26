@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ticketpilot.core.constants import Pagination 
 from ticketpilot.core.database import get_db
 from ticketpilot.schemas.tenant import TenantCreate, TenantRead
-from ticketpilot.services import tenant_service
+from src.ticketpilot.services import tenant_service
 
 # Groups tenant endpoints
 router = APIRouter(prefix="/tenants", tags=["tenants"])

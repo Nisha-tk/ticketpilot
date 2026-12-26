@@ -2,6 +2,7 @@ from uuid import uuid4 , UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from ticketpilot.services import embedding_service
 
 from ticketpilot.core.constants import ErrorCode ,  TicketStatus , TicketGroupBy 
 from ticketpilot.core.exceptions import AppError
@@ -25,6 +26,7 @@ def create_ticket(db: Session, data: TicketCreate) -> Ticket:
 
 
     ticket = Ticket(id=uuid4(), status=TicketStatus.OPEN, **data.model_dump())
+    ticket.embedding = embedding_service.embed_ticket(ticket.title, ticket.description)
     try:
         ticket_repository.add(db, ticket)
         db.commit()
@@ -58,3 +60,12 @@ def group_tickets(db: Session, tenant_id: UUID, f: TicketFilter, group_by: Ticke
         {"key": None if key is None else str(key), "count": count} 
         for key, count in rows
     ]
+
+# Returns similar tickets with scores
+def find_similar_tickets(db: Session, tenant_id: UUID, ticket_id: UUID, limit: int):
+    # Raises 404 if the ticket is not found for this tenant
+    ticket = get_ticket(db, tenant_id, ticket_id)
+    if ticket.embedding is None:
+        return []
+    rows = ticket_repository.find_similar(db, ticket, limit)
+    return [{"ticket": t, "score": round(1 - d, 3)} for t, d in rows]

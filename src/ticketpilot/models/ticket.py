@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
-
-
+from pgvector.sqlalchemy import Vector
+from ticketpilot.core.constants import Embedding
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -29,6 +29,8 @@ class Ticket(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(Embedding.DIMENSIONS), nullable=True)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="tickets")
     created_by: Mapped["User | None"] = relationship(back_populates="tickets")

@@ -73,3 +73,20 @@ def count_by_group(db: Session, tenant_id: UUID, f: TicketFilter, group_by: Tick
     column = columns[group_by]
     stmt = select(column, func.count()).where(*_conditions(tenant_id, f)).group_by(column)
     return db.execute(stmt).all()
+
+
+# Finds the same tenant's tickets closest in meaning to the given one
+def find_similar(db: Session, ticket: Ticket, limit: int):
+    # Cosine distance: smaller means more similar
+    distance = Ticket.embedding.cosine_distance(ticket.embedding)
+    stmt = (
+        select(Ticket, distance)
+        .where(
+            Ticket.tenant_id == ticket.tenant_id,
+            Ticket.id != ticket.id,
+            Ticket.embedding.is_not(None),
+        )
+        .order_by(distance)
+        .limit(limit)
+    )
+    return db.execute(stmt).all()

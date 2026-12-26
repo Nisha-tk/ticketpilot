@@ -10,6 +10,17 @@ class Pagination:
     DEFAULT_SIZE = 20
     MAX_SIZE = 100
 
+    
+# Settings for similar-ticket search
+class SimilarSearch:
+    DEFAULT_LIMIT = 5
+    MAX_LIMIT = 20
+
+# Embedding model and the length of its vectors
+class Embedding:
+    MODEL_NAME = "BAAI/bge-small-en-v1.5"
+    DIMENSIONS = 384
+
 
 # Fields tickets can be grouped by
 class TicketGroupBy(StrEnum):
