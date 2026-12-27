@@ -1,7 +1,8 @@
 from sqlalchemy import String
 import uuid
 from typing import TYPE_CHECKING
-from sqlalchemy.orm import Mapped , mapped_column , relationship
+from sqlalchemy.orm import Mapped , mapped_column , relationship 
+from sqlalchemy import String, true
 
 from ticketpilot.models.base import Base
 
@@ -16,4 +17,5 @@ class Tenant(Base):
 
     users : Mapped[list["User"]] = relationship(back_populates="tenant")
     tickets : Mapped[list["Ticket"]] = relationship(back_populates="tenant")
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
 

@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     llm_base_url: str
     llm_model: str
     redis_url : str
+    jwt_secret: str
 
     model_config = {
         "env_file": ".env"

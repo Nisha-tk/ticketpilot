@@ -20,6 +20,9 @@ def embed_ticket(ticket_id: str) -> None:
 
 # Processes an uploaded file in the background
 @celery_app.task
-def process_document(tenant_id: str, filename: str, encoded: str) -> int:
+def process_document(tenant_id: str, filename: str, encoded: str,
+                     uploaded_by_id: str, ticket_id: str | None = None) -> int:
     with SessionLocal() as db:
-        return document_service.process(db, UUID(tenant_id), filename, base64.b64decode(encoded))
+        return document_service.process(
+            db, UUID(tenant_id), filename, base64.b64decode(encoded),
+            UUID(uploaded_by_id), UUID(ticket_id) if ticket_id else None)

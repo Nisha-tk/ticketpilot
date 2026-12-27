@@ -19,3 +19,10 @@ class DocumentChunk(Base):
     position: Mapped[int]  # order of the chunk in the document
     content: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(Embedding.DIMENSIONS))
+    ticket_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("tickets.id"), index=True
+    )
+        # User who uploaded the document; empty for older rows
+    uploaded_by_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id"), index=True
+    )

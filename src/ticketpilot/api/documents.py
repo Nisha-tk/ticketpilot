@@ -1,34 +1,33 @@
-# Imports: ID type, FastAPI tools and app layers
+# Document upload (admin and agents)
+import base64
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, UploadFile, status
+from kombu.exceptions import OperationalError
 from sqlalchemy.orm import Session
 
-from ticketpilot.core.database import get_db
-from ticketpilot.services import document_service
-import base64
-
-from kombu.exceptions import OperationalError
-
 from ticketpilot import tasks
-from ticketpilot.core.constants import ErrorCode
+from ticketpilot.api.deps import staff
+from ticketpilot.core.constants import ErrorCode, Message
+from ticketpilot.core.database import get_db
 from ticketpilot.core.exceptions import AppError
-# Groups document endpoints
+from ticketpilot.core.responses import ApiResponse, ok
+from ticketpilot.models import User
+from ticketpilot.services import document_service
+
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
-# POST /documents: checks the file and queues it (202 = accepted, not finished)
-@router.post("", status_code=status.HTTP_202_ACCEPTED)
-def upload_document(tenant_id: UUID, file: UploadFile, db: Session = Depends(get_db)):
+# Validate, then queue
+@router.post("", response_model=ApiResponse[dict], status_code=status.HTTP_202_ACCEPTED)
+def upload_document(file: UploadFile, ticket_id: UUID | None = None,
+                    user: User = Depends(staff), db: Session = Depends(get_db)):
     data = file.file.read()
-    document_service.validate(db, tenant_id, file.filename, data)
+    document_service.validate(db, user, file.filename, data, ticket_id)
     try:
         tasks.process_document.delay(
-            str(tenant_id), file.filename, base64.b64encode(data).decode()
-        )
+            str(user.tenant_id), file.filename, base64.b64encode(data).decode(),
+            str(user.id), str(ticket_id) if ticket_id else None)
     except OperationalError as exc:
         raise AppError(ErrorCode.QUEUE_UNAVAILABLE) from exc
-    return {"filename": file.filename, "status": "processing"}
-
-
-# Imports: ID type, FastAPI tools and app layers
+    return ok(Message.UPLOADED, {"filename": file.filename, "status": "processing"})

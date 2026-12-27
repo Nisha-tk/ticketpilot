@@ -1,66 +1,91 @@
-# Imports: FastAPI tools, DB session, ticket schemas and service
-from fastapi import APIRouter, Depends, status , Query
-from sqlalchemy.orm import Session
-from ticketpilot.schemas.ticket import TicketSuggestion
-from ticketpilot.services import suggestion_service
+# Ticket endpoints
 from uuid import UUID
-from ticketpilot.core.constants import Pagination , SimilarSearch
-from ticketpilot.schemas.ticket import TicketFilter, TicketPage
-from ticketpilot.schemas.ticket import TicketResolve
 
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from ticketpilot.api.deps import admin_only, requesters, staff, tenant_member
+from ticketpilot.core.constants import Message, Pagination, SimilarSearch, TicketGroupBy
 from ticketpilot.core.database import get_db
-from ticketpilot.schemas.ticket import TicketCreate, TicketRead , SimilarTicket
-from ticketpilot.services import ticket_service
+from ticketpilot.core.responses import ApiResponse, ok
+from ticketpilot.models import User
+from ticketpilot.schemas.ticket import (
+    SimilarTicket, TicketCreate, TicketFilter, TicketGroupCount, TicketPage,
+    TicketRead, TicketReassign, TicketResolve, TicketSuggestion,
+)
+from ticketpilot.services import suggestion_service, ticket_service
 
-# Groups all ticket endpoints under /tickets
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 
-# POST /tickets: creates a ticket and returns it with status 201
-@router.post("", response_model=TicketRead, status_code=status.HTTP_201_CREATED)
-def create_ticket(data: TicketCreate, db: Session = Depends(get_db)):
-    return ticket_service.create_ticket(db, data)
+# Create
+@router.post("", response_model=ApiResponse[TicketRead], status_code=status.HTTP_201_CREATED)
+def create_ticket(data: TicketCreate, user: User = Depends(requesters),
+                  db: Session = Depends(get_db)):
+    return ok(Message.CREATED, ticket_service.create_ticket(db, user, data))
 
-# GET /tickets: filtered, paginated list of a tenant's tickets
-@router.get("", response_model=TicketPage)
+
+# List visible tickets
+@router.get("", response_model=ApiResponse[TicketPage])
 def list_tickets(
-    tenant_id: UUID,
     filters: TicketFilter = Depends(),
     limit: int = Query(Pagination.DEFAULT_SIZE, ge=1, le=Pagination.MAX_SIZE),
     offset: int = Query(0, ge=0),
+    user: User = Depends(tenant_member),
     db: Session = Depends(get_db),
 ):
-    return ticket_service.list_tickets(db, tenant_id, filters, limit, offset)
+    return ok(Message.LOADED, ticket_service.list_tickets(db, user, filters, limit, offset))
 
 
-# GET /tickets/{ticket_id}: returns one ticket
-@router.get("/{ticket_id}", response_model=TicketRead)
-def get_ticket(ticket_id: UUID, tenant_id: UUID, db: Session = Depends(get_db)):
-    return ticket_service.get_ticket(db, tenant_id, ticket_id)
+# Counts per group
+@router.get("/stats", response_model=ApiResponse[list[TicketGroupCount]])
+def stats(group_by: TicketGroupBy = TicketGroupBy.STATUS, filters: TicketFilter = Depends(),
+          user: User = Depends(tenant_member), db: Session = Depends(get_db)):
+    return ok(Message.LOADED, ticket_service.group_tickets(db, user, filters, group_by))
 
 
-# GET /tickets/{ticket_id}/similar: tickets close in meaning
-@router.get("/{ticket_id}/similar", response_model=list[SimilarTicket])
-def similar_tickets(
+# One ticket
+@router.get("/{ticket_id}", response_model=ApiResponse[TicketRead])
+def get_ticket(ticket_id: UUID, user: User = Depends(tenant_member),
+               db: Session = Depends(get_db)):
+    return ok(Message.LOADED, ticket_service.get_ticket(db, user, ticket_id))
+
+
+# Similar tickets (staff)
+@router.get("/{ticket_id}/similar", response_model=ApiResponse[list[SimilarTicket]])
+def similar(
     ticket_id: UUID,
-    tenant_id: UUID,
     limit: int = Query(SimilarSearch.DEFAULT_LIMIT, ge=1, le=SimilarSearch.MAX_LIMIT),
+    user: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
-    return ticket_service.find_similar_tickets(db, tenant_id, ticket_id, limit)
+    return ok(Message.LOADED, ticket_service.find_similar_tickets(db, user, ticket_id, limit))
 
 
+# AI suggestion
+@router.post("/{ticket_id}/suggest", response_model=ApiResponse[TicketSuggestion])
+def suggest(ticket_id: UUID, user: User = Depends(tenant_member),
+            db: Session = Depends(get_db)):
+    return ok(Message.LOADED, suggestion_service.suggest_fix(db, user, ticket_id))
 
 
-# PATCH /tickets/{ticket_id}/resolve: records how a ticket was fixed
-@router.patch("/{ticket_id}/resolve", response_model=TicketRead)
-def resolve_ticket(
-    ticket_id: UUID, tenant_id: UUID, data: TicketResolve, db: Session = Depends(get_db)
-):
-    return ticket_service.resolve_ticket(db, tenant_id, ticket_id, data.resolution)
+# "Not solved": send to support
+@router.post("/{ticket_id}/escalate", response_model=ApiResponse[TicketRead])
+def escalate(ticket_id: UUID, user: User = Depends(requesters), db: Session = Depends(get_db)):
+    return ok(Message.ESCALATED, ticket_service.escalate_ticket(db, user, ticket_id))
 
 
-# POST /tickets/{ticket_id}/suggest: AI-suggested fix for a human to review
-@router.post("/{ticket_id}/suggest", response_model=TicketSuggestion)
-def suggest_fix(ticket_id: UUID, tenant_id: UUID, db: Session = Depends(get_db)):
-    return suggestion_service.suggest_fix(db, tenant_id, ticket_id)
+# Move to another agent (admin)
+@router.patch("/{ticket_id}/assign", response_model=ApiResponse[TicketRead])
+def reassign(ticket_id: UUID, data: TicketReassign, user: User = Depends(admin_only),
+             db: Session = Depends(get_db)):
+    ticket = ticket_service.reassign_ticket(db, user, ticket_id, data.agent_id)
+    return ok(Message.ASSIGNED, ticket)
+
+
+# Record the fix (staff)
+@router.patch("/{ticket_id}/resolve", response_model=ApiResponse[TicketRead])
+def resolve(ticket_id: UUID, data: TicketResolve, user: User = Depends(staff),
+            db: Session = Depends(get_db)):
+    ticket = ticket_service.resolve_ticket(db, user, ticket_id, data.resolution)
+    return ok(Message.UPDATED, ticket)

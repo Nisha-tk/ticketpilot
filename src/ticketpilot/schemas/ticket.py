@@ -1,34 +1,46 @@
+# Ticket request and response shapes
 from datetime import datetime
 from uuid import UUID
-from ticketpilot.core.constants import TicketStatus
-
-
-
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ticketpilot.core.constants import TicketStatus
 
+
+# New ticket; tenant and creator come from the token
 class TicketCreate(BaseModel):
-    tenant_id: UUID
     external_id: str | None = Field(default=None, max_length=100)
     title: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1)
 
 
+# Ticket returned to the client
 class TicketRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     tenant_id: UUID
+    created_by_id: UUID | None
+    assigned_to_id: UUID | None
     external_id: str | None
     title: str
     description: str
-    status: str
-    created_at: datetime
     status: TicketStatus
     resolution: str | None
+    created_at: datetime
 
-# Optional filters for listing and grouping tickets
+
+# Fix for a ticket
+class TicketResolve(BaseModel):
+    resolution: str = Field(min_length=1)
+
+
+# New agent for a ticket
+class TicketReassign(BaseModel):
+    agent_id: UUID
+
+
+# List filters
 class TicketFilter(BaseModel):
     status: TicketStatus | None = None
     search: str | None = Field(default=None, max_length=100)
@@ -36,22 +48,7 @@ class TicketFilter(BaseModel):
     created_to: datetime | None = None
 
 
-# A matching ticket with its similarity score (higher = closer in meaning)
-class SimilarTicket(BaseModel):
-    ticket: TicketRead
-    score: float
-
-# Data needed to resolve a ticket
-class TicketResolve(BaseModel):
-    resolution: str = Field(min_length=1)
-
-# AI suggestion and the tickets it was based on
-class TicketSuggestion(BaseModel):
-    suggestion: str
-    based_on: list[UUID]
-
-
-# One page of tickets plus the total matches
+# One page of tickets
 class TicketPage(BaseModel):
     items: list[TicketRead]
     total: int
@@ -59,7 +56,19 @@ class TicketPage(BaseModel):
     offset: int
 
 
-# Ticket count for one group
+# Count per group
 class TicketGroupCount(BaseModel):
     key: str | None
     count: int
+
+
+# A similar ticket and its score
+class SimilarTicket(BaseModel):
+    ticket: TicketRead
+    score: float
+
+
+# AI suggestion
+class TicketSuggestion(BaseModel):
+    suggestion: str
+    based_on: list[UUID]

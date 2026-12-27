@@ -1,20 +1,23 @@
-# Imports: ID type, delete query, session and model
+# Document chunk queries only
 from uuid import UUID
 
-from sqlalchemy import delete , select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ticketpilot.models import DocumentChunk
 
 
-# Replaces a tenant's chunks for one file, without committing
-def replace(db: Session, tenant_id: UUID, filename: str, chunks: list[DocumentChunk]):
+# Replaces one file's chunks for the same tenant and ticket
+def replace(db: Session, tenant_id: UUID, filename: str,
+            chunks: list[DocumentChunk], ticket_id: UUID | None = None) -> None:
     db.execute(delete(DocumentChunk).where(
-        DocumentChunk.tenant_id == tenant_id, DocumentChunk.filename == filename
-    ))
+        DocumentChunk.tenant_id == tenant_id, DocumentChunk.filename == filename,
+        DocumentChunk.ticket_id == ticket_id))
     db.add_all(chunks)
+    db.flush()
 
-# Returns a tenant's closest chunks with their distance (import select)
+
+# Closest chunks of this tenant, with their distance
 def find_similar(db: Session, tenant_id: UUID, vector, limit: int):
     distance = DocumentChunk.embedding.cosine_distance(vector)
     stmt = (select(DocumentChunk, distance)

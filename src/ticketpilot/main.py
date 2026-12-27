@@ -1,30 +1,20 @@
-# Imports: FastAPI, DB access, routers and error handlers
-from fastapi import Depends, FastAPI
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-from ticketpilot.api import documents
-from ticketpilot.api import tickets
-from ticketpilot.core.database import get_db
-from ticketpilot.core.exceptions import register_exception_handlers
-from ticketpilot.api import tenants, tickets
+# App entry point
+from fastapi import FastAPI
 
-# Creates the app and connects error handlers and routes
+from ticketpilot.api import auth, documents, tenants, tickets, users
+from ticketpilot.core.constants import Message
+from ticketpilot.core.exceptions import register_exception_handlers
+from ticketpilot.core.responses import ok
+
 app = FastAPI(title="TicketPilot")
 register_exception_handlers(app)
-app.include_router(tickets.router)
-app.include_router(documents.router)
-# Registers tenant endpoints
-app.include_router(tenants.router)
+
+# All routers
+for module in (auth, users, tenants, tickets, documents):
+    app.include_router(module.router)
 
 
-# Confirms the API is running
+# Health check
 @app.get("/health")
 def health():
-    return {"status": "ok"}
-
-
-# Confirms the API can reach the database
-@app.get("/health/db")
-def health_db(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
-    return {"database": "ok"}
+    return ok(Message.HEALTHY)

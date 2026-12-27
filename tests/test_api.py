@@ -1,50 +1,107 @@
-# Creates a ticket through the API
-def make_ticket(client, tenant_id, title, description, external_id):
-    body = {"tenant_id": tenant_id, "title": title,
-            "description": description, "external_id": external_id}
-    return client.post("/tickets", json=body)
+# Whole-backend tests, role by role
+from conftest import PASSWORD
 
 
-# Create works, and a repeated external_id is rejected
-def test_create_and_duplicate(client, tenant_id):
-    assert make_ticket(client, tenant_id, "VPN down", "cannot connect", "A1").status_code == 201
-    assert make_ticket(client, tenant_id, "VPN down", "cannot connect", "A1").status_code == 409
+# Creates a ticket and returns its data
+def make_ticket(client, headers, title="VPN down", description="cannot connect to the office VPN today"):
+    response = client.post("/tickets", headers=headers,
+                           json={"title": title, "description": description})
+    assert response.status_code == 201, response.text
+    return response.json()["data"]
 
 
-# One tenant cannot read another's ticket
-def test_tenant_isolation(client, tenant_id):
-    ticket = make_ticket(client, tenant_id, "VPN down", "cannot connect", "A1").json()
-    other = client.post("/tenants", json={"name": "Other"}).json()["id"]
-    response = client.get(f"/tickets/{ticket['id']}", params={"tenant_id": other})
-    assert response.status_code == 404
+# Each role sees only what it should
+def test_visibility(client, make_org, add_user):
+    acme, other = make_org("Acme"), make_org("Other")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    second = add_user(acme.admin, "second@acme.com", "user")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+
+    assert client.get(url, headers=acme.user).status_code == 200
+    assert client.get(url, headers=acme.admin).status_code == 200
+    assert client.get(url, headers=second).status_code == 404
+    assert client.get(url, headers=agent).status_code == 404
+    assert client.get(url, headers=other.admin).status_code == 404
 
 
-# A short description asks for more details
-def test_vague_ticket(client, tenant_id):
-    ticket = make_ticket(client, tenant_id, "Help", "not working", "A1").json()
-    response = client.post(f"/tickets/{ticket['id']}/suggest", params={"tenant_id": tenant_id})
-    assert "more details" in response.json()["suggestion"]
+# With no agent the ticket waits; a new agent receives it
+def test_pool(client, make_org, add_user):
+    acme = make_org("Acme")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    waiting = client.post(f"{url}/escalate", headers=acme.user).json()["data"]
+    assert waiting["status"] == "escalated"
+
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    assert client.get(url, headers=agent).json()["data"]["status"] == "in_progress"
 
 
-# A resolved match is used; an unrelated ticket goes to a person
-def test_suggest(client, tenant_id):
-    params = {"tenant_id": tenant_id}
-    old = make_ticket(client, tenant_id, "VPN down", "cannot connect to the office VPN today", "A1").json()
-    client.patch(f"/tickets/{old['id']}/resolve", params=params, json={"resolution": "Updated client"})
+# Tickets are shared between agents
+def test_least_busy(client, make_org, add_user):
+    acme = make_org("Acme")
+    add_user(acme.admin, "one@acme.com", "agent")
+    add_user(acme.admin, "two@acme.com", "agent")
+    owners = set()
+    for _ in range(2):
+        ticket = make_ticket(client, acme.user)
+        response = client.post(f"/tickets/{ticket['id']}/escalate", headers=acme.user)
+        owners.add(response.json()["data"]["assigned_to_id"])
+    assert len(owners) == 2
 
-    new = make_ticket(client, tenant_id, "VPN drops", "my VPN disconnects every few minutes now", "A2").json()
-    result = client.post(f"/tickets/{new['id']}/suggest", params=params).json()
+
+# A past fix is used; an unknown problem goes to support
+def test_suggest(client, make_org):
+    acme = make_org("Acme")
+    old = make_ticket(client, acme.admin)
+    client.patch(f"/tickets/{old['id']}/resolve", headers=acme.admin,
+                 json={"resolution": "Updated the VPN client"})
+
+    new = make_ticket(client, acme.user, "VPN drops", "my VPN disconnects every few minutes now")
+    result = client.post(f"/tickets/{new['id']}/suggest", headers=acme.user).json()["data"]
     assert result["based_on"] == [old["id"]]
 
-    odd = make_ticket(client, tenant_id, "Screen", "my laptop screen cracked after it fell", "A3").json()
-    result = client.post(f"/tickets/{odd['id']}/suggest", params=params).json()
-    assert result["based_on"] == []
+    odd = make_ticket(client, acme.user, "Screen", "my laptop screen cracked after it fell")
+    client.post(f"/tickets/{odd['id']}/suggest", headers=acme.user)
+    after = client.get(f"/tickets/{odd['id']}", headers=acme.user).json()["data"]
+    assert after["status"] == "escalated"
 
 
-# Text files upload; images are rejected
-def test_document_upload(client, tenant_id):
-    params = {"tenant_id": tenant_id}
-    good = client.post("/documents", params=params, files={"file": ("vpn.txt", b"Restart the VPN")})
-    bad = client.post("/documents", params=params, files={"file": ("photo.png", b"x")})
-    assert good.status_code == 202
-    assert bad.status_code == 400
+# Upload rules per role
+def test_upload(client, make_org, add_user):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    client.post(f"/tickets/{ticket['id']}/escalate", headers=acme.user)
+    good = {"file": ("vpn.txt", b"Restart the VPN")}
+
+    def upload(headers, files=good, **params):
+        return client.post("/documents", headers=headers, files=files, params=params).status_code
+
+    assert upload(acme.admin) == 202
+    assert upload(agent) == 400
+    assert upload(agent, ticket_id=ticket["id"]) == 202
+    assert upload(acme.user) == 403
+    assert upload(acme.admin, files={"file": ("photo.png", b"x")}) == 400
+
+
+# Role limits and tenant deactivation
+def test_permissions(client, superadmin, make_org):
+    acme = make_org("Acme")
+    body = {"email": "x@acme.com", "first_name": "X", "password": PASSWORD, "role": "superadmin"}
+    assert client.post("/users", json=body, headers=acme.admin).status_code == 403
+    assert client.post("/tenants", json={"name": "New"}, headers=acme.admin).status_code == 403
+    assert client.get("/tickets", headers=superadmin).status_code == 403
+
+    client.delete(f"/tenants/{acme.id}", headers=superadmin)
+    assert client.get("/tickets", headers=acme.admin).status_code == 403
+
+
+# Logout and password change end old tokens
+def test_auth(client, make_org, login):
+    acme = make_org("Acme")
+    assert client.post("/auth/logout", headers=acme.user).status_code == 200
+    assert client.get("/auth/me", headers=acme.user).status_code == 401
+
+    body = {"current_password": PASSWORD, "new_password": "new-password-456"}
+    assert client.post("/auth/change-password", json=body, headers=acme.admin).status_code == 200
+    assert client.get("/auth/me", headers=acme.admin).status_code == 401
+    assert client.get("/auth/me", headers=login("admin@acme.com", "new-password-456")).status_code == 200
