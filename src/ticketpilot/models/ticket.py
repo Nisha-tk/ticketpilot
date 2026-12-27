@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from ticketpilot.core.constants import Embedding
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func , Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ticketpilot.models.base import Base
@@ -31,6 +31,7 @@ class Ticket(Base):
     )
 
     embedding: Mapped[list[float] | None] = mapped_column(Vector(Embedding.DIMENSIONS), nullable=True)
+    resolution: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     tenant: Mapped["Tenant"] = relationship(back_populates="tickets")
     created_by: Mapped["User | None"] = relationship(back_populates="tickets")

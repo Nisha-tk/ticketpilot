@@ -1,9 +1,12 @@
 # Imports: FastAPI tools, DB session, ticket schemas and service
 from fastapi import APIRouter, Depends, status , Query
 from sqlalchemy.orm import Session
+from ticketpilot.schemas.ticket import TicketSuggestion
+from ticketpilot.services import suggestion_service
 from uuid import UUID
 from ticketpilot.core.constants import Pagination , SimilarSearch
 from ticketpilot.schemas.ticket import TicketFilter, TicketPage
+from ticketpilot.schemas.ticket import TicketResolve
 
 from ticketpilot.core.database import get_db
 from ticketpilot.schemas.ticket import TicketCreate, TicketRead , SimilarTicket
@@ -45,3 +48,19 @@ def similar_tickets(
     db: Session = Depends(get_db),
 ):
     return ticket_service.find_similar_tickets(db, tenant_id, ticket_id, limit)
+
+
+
+
+# PATCH /tickets/{ticket_id}/resolve: records how a ticket was fixed
+@router.patch("/{ticket_id}/resolve", response_model=TicketRead)
+def resolve_ticket(
+    ticket_id: UUID, tenant_id: UUID, data: TicketResolve, db: Session = Depends(get_db)
+):
+    return ticket_service.resolve_ticket(db, tenant_id, ticket_id, data.resolution)
+
+
+# POST /tickets/{ticket_id}/suggest: AI-suggested fix for a human to review
+@router.post("/{ticket_id}/suggest", response_model=TicketSuggestion)
+def suggest_fix(ticket_id: UUID, tenant_id: UUID, db: Session = Depends(get_db)):
+    return suggestion_service.suggest_fix(db, tenant_id, ticket_id)

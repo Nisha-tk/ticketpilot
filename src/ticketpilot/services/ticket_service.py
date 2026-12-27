@@ -3,13 +3,15 @@ from uuid import uuid4 , UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ticketpilot.services import embedding_service
-
-from ticketpilot.core.constants import ErrorCode ,  TicketStatus , TicketGroupBy 
+import logging
+from kombu.exceptions import OperationalError
+from ticketpilot import tasks
+from ticketpilot.core.constants import ErrorCode ,  TicketStatus , TicketGroupBy , Suggestion
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Tenant, Ticket
 from ticketpilot.repositories import ticket_repository
 from ticketpilot.schemas.ticket import TicketCreate , TicketFilter
-
+logger = logging.getLogger(__name__)
 
 def _exists(db: Session, data: TicketCreate) -> bool:
     if data.external_id is None:
@@ -26,7 +28,7 @@ def create_ticket(db: Session, data: TicketCreate) -> Ticket:
 
 
     ticket = Ticket(id=uuid4(), status=TicketStatus.OPEN, **data.model_dump())
-    ticket.embedding = embedding_service.embed_ticket(ticket.title, ticket.description)
+
     try:
         ticket_repository.add(db, ticket)
         db.commit()
@@ -37,6 +39,10 @@ def create_ticket(db: Session, data: TicketCreate) -> Ticket:
         raise
 
     db.refresh(ticket)
+    try:
+        tasks.embed_ticket.delay(str(ticket.id))
+    except OperationalError:
+        logger.exception("Could not queue embedding for ticket %s", ticket.id)
     return ticket
 
 # Returns one ticket or a 404
@@ -68,4 +74,19 @@ def find_similar_tickets(db: Session, tenant_id: UUID, ticket_id: UUID, limit: i
     if ticket.embedding is None:
         return []
     rows = ticket_repository.find_similar(db, ticket, limit)
-    return [{"ticket": t, "score": round(1 - d, 3)} for t, d in rows]
+    # Keep only matches that are close enough (score = 1 - cosine distance)
+    return [
+        {"ticket": t, "score": round(1 - d, 3)}
+        for t, d in rows
+        if 1 - d >= Suggestion.MIN_SCORE
+    ]
+
+
+# Saves the fix and marks the ticket resolved
+def resolve_ticket(db: Session, tenant_id: UUID, ticket_id: UUID, resolution: str) -> Ticket:
+    ticket = get_ticket(db, tenant_id, ticket_id)  # raises 404
+    ticket.resolution = resolution
+    ticket.status = TicketStatus.RESOLVED
+    db.commit()
+    db.refresh(ticket)
+    return ticket

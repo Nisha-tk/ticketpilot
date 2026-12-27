@@ -26,6 +26,7 @@ class TicketRead(BaseModel):
     status: str
     created_at: datetime
     status: TicketStatus
+    resolution: str | None
 
 # Optional filters for listing and grouping tickets
 class TicketFilter(BaseModel):
@@ -39,6 +40,15 @@ class TicketFilter(BaseModel):
 class SimilarTicket(BaseModel):
     ticket: TicketRead
     score: float
+
+# Data needed to resolve a ticket
+class TicketResolve(BaseModel):
+    resolution: str = Field(min_length=1)
+
+# AI suggestion and the tickets it was based on
+class TicketSuggestion(BaseModel):
+    suggestion: str
+    based_on: list[UUID]
 
 
 # One page of tickets plus the total matches

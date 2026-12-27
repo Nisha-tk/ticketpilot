@@ -18,3 +18,9 @@ def embed_ticket(title: str, description: str) -> list[float]:
     text = f"{title}\n{description}"
     vector = next(iter(get_model().embed([text])))
     return vector.tolist()
+
+
+
+# Converts many texts into vectors in one go
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    return [vector.tolist() for vector in get_model().embed(texts)]

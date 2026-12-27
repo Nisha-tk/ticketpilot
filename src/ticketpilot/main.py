@@ -2,7 +2,7 @@
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
+from ticketpilot.api import documents
 from ticketpilot.api import tickets
 from ticketpilot.core.database import get_db
 from ticketpilot.core.exceptions import register_exception_handlers
@@ -12,7 +12,7 @@ from ticketpilot.api import tenants, tickets
 app = FastAPI(title="TicketPilot")
 register_exception_handlers(app)
 app.include_router(tickets.router)
-
+app.include_router(documents.router)
 # Registers tenant endpoints
 app.include_router(tenants.router)
 

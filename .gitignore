@@ -9,6 +9,8 @@ wheels/
 # Virtual environments
 .venv
 .gitignore
-.env
+
 
 .env
+
+data/
