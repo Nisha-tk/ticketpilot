@@ -36,3 +36,8 @@ def create_user(db: Session, creator: User, data: UserCreate) -> User:
         assignment_service.assign_pool(db, tenant_id)
     db.refresh(user)
     return user
+
+
+# An admin sees only their own tenant's users
+def list_users(db: Session, admin: User, role: Role | None, limit: int, offset: int) -> list[User]:
+    return user_repository.list_by_tenant(db, admin.tenant_id, role, limit, offset)

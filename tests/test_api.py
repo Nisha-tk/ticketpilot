@@ -105,3 +105,10 @@ def test_auth(client, make_org, login):
     assert client.post("/auth/change-password", json=body, headers=acme.admin).status_code == 200
     assert client.get("/auth/me", headers=acme.admin).status_code == 401
     assert client.get("/auth/me", headers=login("admin@acme.com", "new-password-456")).status_code == 200
+
+# An admin lists only their own org's people
+def test_list_users(client, make_org):
+    acme, _ = make_org("Acme"), make_org("Other")
+    people = client.get("/users", headers=acme.admin).json()["data"]
+    assert {p["email"] for p in people} == {"admin@acme.com", "user@acme.com"}
+    assert client.get("/users", headers=acme.user).status_code == 403

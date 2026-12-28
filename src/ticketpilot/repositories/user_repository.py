@@ -41,3 +41,12 @@ def add(db: Session, user: User) -> None:
 def set_password(db: Session, user: User, hashed_password: str) -> None:
     user.hashed_password = hashed_password
     db.flush()
+
+    # One page of a tenant's users, optionally of one role
+def list_by_tenant(db: Session, tenant_id: UUID, role: Role | None,
+                   limit: int, offset: int) -> list[User]:
+    stmt = select(User).where(User.tenant_id == tenant_id)
+    if role:
+        stmt = stmt.where(User.role == role)
+    stmt = stmt.order_by(User.first_name, User.id).limit(limit).offset(offset)
+    return list(db.scalars(stmt))

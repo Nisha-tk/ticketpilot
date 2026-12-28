@@ -1,0 +1,19 @@
+/* Bar with a dashed tear line underneath */
+.header {
+  display: flex; flex-wrap: wrap; gap: 0.8rem;
+  justify-content: space-between; align-items: center;
+  padding-bottom: 0.8rem; border-bottom: 2px dashed var(--ink);
+}
+.brand { font: 2.2rem var(--heading); color: var(--accent); }
+.header-user { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
+.role {
+  padding: 0.1rem 0.5rem; border: 2px solid currentColor;
+  font: 700 0.75rem "Space Mono", monospace; text-transform: uppercase;
+}
+.header button {
+  padding: 0.4rem 0.9rem; cursor: pointer; background: var(--accent); color: #fff;
+  border: 0; border-radius: 4px; font: 1.1rem var(--heading);
+}
+
+/* Keeps page content centred */
+.page { max-width: 44rem; margin: 0 auto; }
