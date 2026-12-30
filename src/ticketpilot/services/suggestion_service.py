@@ -21,9 +21,17 @@ def _retrieve(db: Session, ticket: Ticket) -> tuple[list, list]:
     tickets = ticket_repository.find_similar(
         db, ticket, Suggestion.MAX_MATCHES, resolved_only=True)
     chunks = document_repository.find_similar(
-        db, ticket.tenant_id, ticket.embedding, Suggestion.MAX_MATCHES)
+        db, ticket.tenant_id, ticket.id, ticket.embedding, Suggestion.MAX_MATCHES)
     close = lambda rows: [item for item, d in rows if 1 - d >= Suggestion.MIN_SCORE]
     return close(tickets), close(chunks)
+
+
+# Is this reply empty, or the fallback sentence with small differences?
+def _is_no_answer(reply: str) -> bool:
+    # Ignore capitals, line breaks, extra spaces, quotes and the final full stop
+    def simple(text: str) -> str:
+        return " ".join(text.split()).strip(Suggestion.IGNORED_EDGES).casefold()
+    return simple(reply) in ("", simple(Suggestion.FALLBACK_MESSAGE))
 
 
 # Asks the LLM using only the retrieved sources
@@ -40,7 +48,7 @@ def _ask_llm(ticket: Ticket, tickets: list, chunks: list) -> str:
                       {"role": "user", "content": prompt}])
     except OpenAIError as exc:
         raise AppError(ErrorCode.LLM_UNAVAILABLE) from exc
-    return reply.choices[0].message.content.strip()
+    return (reply.choices[0].message.content or "").strip()
 
 
 # Suggests a fix; with no answer, the ticket goes to support
@@ -53,6 +61,9 @@ def suggest_fix(db: Session, user: User, ticket_id: UUID) -> dict:
     answer = (_ask_llm(ticket, tickets, chunks) if tickets or chunks
               else Suggestion.FALLBACK_MESSAGE)
 
-    if answer == Suggestion.FALLBACK_MESSAGE and ticket.status == TicketStatus.OPEN:
-        assignment_service.escalate(db, ticket)
+    # No answer: show the standard message and send an open ticket to support
+    if _is_no_answer(answer):
+        answer = Suggestion.FALLBACK_MESSAGE
+        if ticket.status == TicketStatus.OPEN:
+            assignment_service.escalate(db, ticket)
     return {"suggestion": answer, "based_on": [x.id for x in [*tickets, *chunks]]}

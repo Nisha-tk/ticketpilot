@@ -88,9 +88,12 @@ def reassign_ticket(db: Session, user: User, ticket_id: UUID, agent_id: UUID) ->
     return assignment_service.reassign(db, ticket, agent_id)
 
 
-# Records the fix
+# Records the fix, once
 def resolve_ticket(db: Session, user: User, ticket_id: UUID, resolution: str) -> Ticket:
     ticket = access.visible_ticket(db, user, ticket_id)
+    # A finished ticket keeps the fix it already has
+    if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        raise AppError(ErrorCode.TICKET_CLOSED)
     ticket_repository.resolve(db, ticket, resolution)
     db.commit()
     db.refresh(ticket)

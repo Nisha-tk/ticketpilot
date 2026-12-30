@@ -1,5 +1,10 @@
 # Whole-backend tests, role by role
+from types import SimpleNamespace
+
+import pytest
 from conftest import PASSWORD
+
+from ticketpilot.core.constants import Suggestion
 
 
 # Creates a ticket and returns its data
@@ -65,6 +70,59 @@ def test_suggest(client, make_org):
     assert after["status"] == "escalated"
 
 
+# Similar tickets can reveal other people's tickets, so only an admin may ask
+def test_similar_is_admin_only(client, make_org, add_user):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    # Assign it to the agent, so the refusal is about the role, not the ticket
+    client.post(f"/tickets/{ticket['id']}/escalate", headers=acme.user)
+    url = f"/tickets/{ticket['id']}/similar"
+
+    assert client.get(url, headers=agent).status_code == 403
+    assert client.get(url, headers=acme.admin).status_code == 200
+
+
+# A finished ticket keeps its first fix
+def test_resolve_only_once(client, make_org):
+    acme = make_org("Acme")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+
+    def resolve(text):
+        return client.patch(f"{url}/resolve", headers=acme.admin, json={"resolution": text})
+
+    assert resolve("First fix").status_code == 200
+    assert resolve("Second fix").status_code == 409
+    assert client.get(url, headers=acme.admin).json()["data"]["resolution"] == "First fix"
+
+
+# An empty or slightly changed fallback reply still sends the ticket to support
+@pytest.mark.parametrize("reply", [
+    None,
+    "   ",
+    Suggestion.FALLBACK_MESSAGE.rstrip("."),
+    f'"{Suggestion.FALLBACK_MESSAGE.upper()}"',
+    Suggestion.FALLBACK_MESSAGE.replace(". ", ".\n"),
+])
+def test_suggest_tolerant_fallback(client, make_org, monkeypatch, reply):
+    message = SimpleNamespace(content=reply)
+    answer = SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    llm = SimpleNamespace(chat=SimpleNamespace(
+        completions=SimpleNamespace(create=lambda **k: answer)))
+    monkeypatch.setattr("ticketpilot.services.suggestion_service.OpenAI", lambda **k: llm)
+
+    acme = make_org("Acme")
+    old = make_ticket(client, acme.admin)
+    client.patch(f"/tickets/{old['id']}/resolve", headers=acme.admin,
+                 json={"resolution": "Updated the VPN client"})
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+
+    response = client.post(f"{url}/suggest", headers=acme.user)
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["suggestion"] == Suggestion.FALLBACK_MESSAGE
+    assert client.get(url, headers=acme.user).json()["data"]["status"] == "escalated"
+
+
 # Upload rules per role
 def test_upload(client, make_org, add_user):
     acme = make_org("Acme")
@@ -81,6 +139,31 @@ def test_upload(client, make_org, add_user):
     assert upload(agent, ticket_id=ticket["id"]) == 202
     assert upload(acme.user) == 403
     assert upload(acme.admin, files={"file": ("photo.png", b"x")}) == 400
+
+
+# A file uploaded for one ticket is used for that ticket only; general files for all
+def test_suggest_keeps_ticket_files_private(client, make_org, add_user):
+    acme = make_org("Acme")
+    second = add_user(acme.admin, "second@acme.com", "user")
+    mine = make_ticket(client, acme.user)
+    theirs = make_ticket(client, second)
+
+    def upload(name, **params):
+        files = {"file": (name, b"Restart the VPN")}
+        response = client.post("/documents", headers=acme.admin, files=files, params=params)
+        assert response.status_code == 202, response.text
+
+    def sources(headers, ticket):
+        response = client.post(f"/tickets/{ticket['id']}/suggest", headers=headers)
+        return response.json()["data"]["based_on"]
+
+    upload("private.txt", ticket_id=mine["id"])
+    assert len(sources(acme.user, mine)) == 1
+    assert sources(second, theirs) == []
+
+    upload("general.txt")
+    assert len(sources(acme.user, mine)) == 2
+    assert len(sources(second, theirs)) == 1
 
 
 # Role limits and tenant deactivation

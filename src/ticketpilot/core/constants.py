@@ -60,6 +60,8 @@ class Suggestion:
     MIN_WORDS = 6
     FALLBACK_MESSAGE = "This is beyond what I can fix. Please contact the support team."
     MORE_INFO_MESSAGE = "Please give more details: the error message, when it started and what you tried."
+    # Characters an LLM may add or drop around the fallback sentence
+    IGNORED_EDGES = " .\"'"
     SYSTEM_PROMPT = (
         "Answer ONLY from the sources, in at most 4 short steps. "
         "If details are missing, reply exactly: " + MORE_INFO_MESSAGE + " "

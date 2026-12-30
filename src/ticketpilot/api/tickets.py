@@ -51,12 +51,12 @@ def get_ticket(ticket_id: UUID, user: User = Depends(tenant_member),
     return ok(Message.LOADED, ticket_service.get_ticket(db, user, ticket_id))
 
 
-# Similar tickets (staff)
+# Similar tickets (admin only: results come from the whole tenant)
 @router.get("/{ticket_id}/similar", response_model=ApiResponse[list[SimilarTicket]])
 def similar(
     ticket_id: UUID,
     limit: int = Query(SimilarSearch.DEFAULT_LIMIT, ge=1, le=SimilarSearch.MAX_LIMIT),
-    user: User = Depends(staff),
+    user: User = Depends(admin_only),
     db: Session = Depends(get_db),
 ):
     return ok(Message.LOADED, ticket_service.find_similar_tickets(db, user, ticket_id, limit))
