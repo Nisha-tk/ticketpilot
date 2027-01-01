@@ -1,0 +1,40 @@
+# Backend spec (src/ticketpilot)
+
+FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
+
+## Layout
+- `main.py` app, CORS, routers, `/health`
+- `api/` routers; `api/deps.py` login and role checks
+- `services/` rules; `access.py` decides who sees which ticket
+- `repositories/` queries; `models/` tables; `schemas/` request and response shapes
+- `core/` config, constants, database, security, responses, exceptions
+- `worker.py`, `tasks.py` Celery jobs: ticket embedding, document processing
+
+## Endpoints
+| Endpoint | Who |
+|---|---|
+| POST /auth/login | anyone |
+| GET /auth/me, POST /auth/logout, /auth/change-password | logged in |
+| POST /users | superadmin (admins only), admin (agents, users) |
+| GET /users?role= | admin |
+| POST, GET /tenants, DELETE /tenants/{id} | superadmin |
+| POST /tickets | admin, user |
+| GET /tickets, /tickets/stats, /tickets/{id}, POST /tickets/{id}/suggest | admin, agent, user |
+| GET /tickets/{id}/similar | admin |
+| POST /tickets/{id}/escalate | admin, user |
+| PATCH /tickets/{id}/assign | admin |
+| PATCH /tickets/{id}/resolve | admin, agent |
+| POST /documents?ticket_id= | admin, agent (agent must give ticket_id) |
+
+## Flows
+- Ticket status: open -> escalated (no agent yet) -> in_progress -> resolved.
+- A resolved or closed ticket cannot be resolved again (409).
+- Escalation gives the ticket to the agent with the fewest in-progress tickets.
+  A new agent receives waiting tickets.
+- Suggest: description under 6 words asks for more info. Otherwise search resolved tickets
+  and chunks of general documents and this ticket's own files (score >= 0.72) and ask the LLM using only those.
+  No answer (empty, or the fallback sentence with small
+  differences): fallback message and an open ticket is escalated.
+- Embeddings: fastembed bge-small-en-v1.5, 384 dimensions.
+- Auth: Argon2 passwords, JWT for 30 minutes, logout blocklist in Redis, a password change
+  ends old tokens.

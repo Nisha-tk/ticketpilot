@@ -1,0 +1,18 @@
+# Frontend spec (frontend/)
+
+React + Vite in JavaScript, react-router-dom, Vitest + Testing Library. Port 5173.
+
+## Built
+Login, saved session, header with logout, ticket list, ticket detail (Ask AI, Not solved).
+
+## Not built
+New ticket form, resolve, reassign, people, organisations, document upload,
+change password, filters and pages.
+
+## Rules
+- Backend calls only in `src/api/`, through `request()` in `client.js`.
+- One page per file in `src/pages/`, with its `.test.jsx` beside it.
+- Tests mock the api modules. Status labels come from `constants.js`.
+- Colours come from the variables in `index.css`; keep dark mode working.
+- Every page handles loading, empty and error states.
+- Hiding a button is not security: the backend must refuse too.
