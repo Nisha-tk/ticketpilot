@@ -9,13 +9,15 @@ from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Ticket, User
 from ticketpilot.repositories import ticket_repository, user_repository
 
-# Any function like this can replace the assignment strategy
-AgentPicker = Callable[[Session, UUID], User | None]
+# Any function like this can replace the assignment strategy:
+# (db, tenant_id, id of the person to skip)
+AgentPicker = Callable[[Session, UUID, UUID | None], User | None]
 
 
 # Assigns to the picked agent; with no agent the ticket stays in the pool
 def _auto_assign(db: Session, ticket: Ticket, pick: AgentPicker) -> None:
-    agent = pick(db, ticket.tenant_id)
+    # Nobody handles their own ticket
+    agent = pick(db, ticket.tenant_id, ticket.created_by_id)
     if agent:
         ticket_repository.assign(db, ticket, agent.id)
 
@@ -45,7 +47,8 @@ def reassign(db: Session, ticket: Ticket, agent_id: UUID) -> Ticket:
     if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
         raise AppError(ErrorCode.TICKET_CLOSED)
     agent = user_repository.get_by_id(db, agent_id)
-    if agent is None or agent.role != Role.AGENT or agent.tenant_id != ticket.tenant_id:
+    if (agent is None or agent.role != Role.AGENT or agent.tenant_id != ticket.tenant_id
+            or agent.id == ticket.created_by_id):
         raise AppError(ErrorCode.INVALID_ASSIGNEE)
     ticket_repository.assign(db, ticket, agent_id)
     db.commit()

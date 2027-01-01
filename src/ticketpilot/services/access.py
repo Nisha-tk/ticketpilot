@@ -12,7 +12,7 @@ from ticketpilot.repositories.ticket_repository import Scope
 # A new role needs only a new line here
 SCOPES = {
     Role.ADMIN: lambda user: Scope(),
-    Role.AGENT: lambda user: Scope(assigned_to_id=user.id),
+    Role.AGENT: lambda user: Scope(assigned_to_id=user.id, created_by_id=user.id),
     Role.USER: lambda user: Scope(created_by_id=user.id),
 }
 
@@ -30,3 +30,9 @@ def visible_ticket(db: Session, user: User, ticket_id: UUID) -> Ticket:
     if ticket is None:
         raise AppError(ErrorCode.TICKET_NOT_FOUND, ticket_id=ticket_id)
     return ticket
+
+
+# Staff work on a ticket: an agent must be the one assigned to it
+def require_handler(user: User, ticket: Ticket) -> None:
+    if user.role == Role.AGENT and ticket.assigned_to_id != user.id:
+        raise AppError(ErrorCode.FORBIDDEN)

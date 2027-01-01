@@ -10,10 +10,11 @@ from ticketpilot.models import Ticket
 from ticketpilot.schemas.ticket import TicketFilter
 
 
-# Limits which tickets a query may return; empty means all in the tenant
+# Limits which tickets a query may return; empty means all in the tenant.
+# With both ids set, a ticket matching either one is returned
 @dataclass(frozen=True)
 class Scope:
-    created_by_id: UUID | None = None   # set for a user
+    created_by_id: UUID | None = None   # set for a user and an agent
     assigned_to_id: UUID | None = None  # set for an agent
 
 
@@ -24,7 +25,8 @@ def _scope_conditions(scope: Scope) -> list:
         conditions.append(Ticket.created_by_id == scope.created_by_id)
     if scope.assigned_to_id:
         conditions.append(Ticket.assigned_to_id == scope.assigned_to_id)
-    return conditions
+    # One grouped OR, so it can never widen past the tenant condition
+    return [or_(*conditions)] if conditions else []
 
 
 # Tenant, scope and filter conditions shared by list and stats

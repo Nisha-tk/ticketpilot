@@ -18,19 +18,21 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | POST /users | superadmin (admins only), admin (agents, users) |
 | GET /users?role= | admin |
 | POST, GET /tenants, DELETE /tenants/{id} | superadmin |
-| POST /tickets | admin, user |
+| POST /tickets | admin, agent, user |
 | GET /tickets, /tickets/stats, /tickets/{id}, POST /tickets/{id}/suggest | admin, agent, user |
 | GET /tickets/{id}/similar | admin |
-| POST /tickets/{id}/escalate | admin, user |
+| POST /tickets/{id}/escalate | admin, agent (own ticket), user |
 | PATCH /tickets/{id}/assign | admin |
-| PATCH /tickets/{id}/resolve | admin, agent |
-| POST /documents?ticket_id= | admin, agent (agent must give ticket_id) |
+| PATCH /tickets/{id}/resolve | admin, agent (assigned only) |
+| POST /documents?ticket_id= | admin, agent (ticket_id required, assigned only) |
 
 ## Flows
 - Ticket status: open -> escalated (no agent yet) -> in_progress -> resolved.
 - A resolved or closed ticket cannot be resolved again (409).
 - Escalation gives the ticket to the agent with the fewest in-progress tickets.
   A new agent receives waiting tickets.
+- An agent sees tickets assigned to them or raised by them. A ticket is never assigned
+  (automatically or by reassign) to the person who raised it.
 - Suggest: description under 6 words asks for more info. Otherwise search resolved tickets
   and chunks of general documents and this ticket's own files (score >= 0.72) and ask the LLM using only those.
   No answer (empty, or the fallback sentence with small

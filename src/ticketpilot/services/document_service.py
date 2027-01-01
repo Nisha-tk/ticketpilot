@@ -14,7 +14,7 @@ from ticketpilot.services import access, embedding_service, text_extractor
 def validate(db: Session, user: User, filename: str, data: bytes,
              ticket_id: UUID | None = None) -> None:
     if ticket_id:
-        access.visible_ticket(db, user, ticket_id)
+        access.require_handler(user, access.visible_ticket(db, user, ticket_id))
     elif user.role == Role.AGENT:
         raise AppError(ErrorCode.TICKET_REQUIRED)
     allowed = filename.lower().endswith(Document.ALLOWED_TYPES)

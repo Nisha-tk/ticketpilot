@@ -91,6 +91,7 @@ def reassign_ticket(db: Session, user: User, ticket_id: UUID, agent_id: UUID) ->
 # Records the fix, once
 def resolve_ticket(db: Session, user: User, ticket_id: UUID, resolution: str) -> Ticket:
     ticket = access.visible_ticket(db, user, ticket_id)
+    access.require_handler(user, ticket)
     # A finished ticket keeps the fix it already has
     if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
         raise AppError(ErrorCode.TICKET_CLOSED)

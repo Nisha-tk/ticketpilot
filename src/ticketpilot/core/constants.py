@@ -101,7 +101,8 @@ class ErrorCode(Enum):
     TICKET_CLOSED = (HTTPStatus.CONFLICT, "Ticket is already finished")
     TICKET_REQUIRED = (HTTPStatus.BAD_REQUEST, "Agents must upload against a ticket")
     CANNOT_ESCALATE = (HTTPStatus.CONFLICT, "Ticket cannot be escalated")
-    INVALID_ASSIGNEE = (HTTPStatus.BAD_REQUEST, "Assignee must be an agent in your organisation")
+    INVALID_ASSIGNEE = (HTTPStatus.BAD_REQUEST, "Assignee must be an agent in your organisation "
+                                              "who did not raise the ticket")
     EMAIL_EXISTS = (HTTPStatus.CONFLICT, "A user with this email already exists")
     INVALID_CREDENTIALS = (HTTPStatus.UNAUTHORIZED, "Wrong email or password")
     INVALID_TOKEN = (HTTPStatus.UNAUTHORIZED, "Invalid or expired token")

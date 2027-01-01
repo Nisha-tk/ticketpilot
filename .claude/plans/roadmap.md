@@ -1,7 +1,7 @@
 # Feature order (one spec, one session, one PR each)
 Agreed role changes. Until a feature is merged, CLAUDE.md still describes the current code.
 
-- [ ] 1. Ticket rules (backend): admin, agent and user can create tickets. Agents see assigned
+- [x] 1. Ticket rules (backend): admin, agent and user can create tickets. Agents see assigned
       AND own-raised tickets, are never assigned their own, and can escalate their own.
       Reassign also refuses the creator.
 - [ ] 2. Organisations (backend): create an organisation with its first admin in one call;
