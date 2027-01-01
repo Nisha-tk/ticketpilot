@@ -26,6 +26,8 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | PATCH /tickets/{id}/resolve | admin, agent (assigned only) |
 | POST /documents?ticket_id= | admin, agent (ticket_id required, assigned only) |
 
+`GET /tickets` and `/tickets/stats` take `mine=true`: only tickets the caller raised.
+
 ## Flows
 - Ticket status: open -> escalated (no agent yet) -> in_progress -> resolved.
 - A resolved or closed ticket cannot be resolved again (409).

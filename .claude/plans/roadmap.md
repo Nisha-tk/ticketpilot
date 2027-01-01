@@ -9,7 +9,7 @@ Agreed role changes. Until a feature is merged, CLAUDE.md still describes the cu
 - [ ] 3. Numbers (backend): counts by status for each role; per agent for admin; per
       organisation for superadmin. Superadmin read-only endpoints under /tenants/{id}:
       its admins, agents, tickets and one ticket. Test that superadmin cannot change them.
-- [ ] 4. New ticket form (all three tenant roles)
+- [x] 4. New ticket form (all three tenant roles)
 - [ ] 5. Resolve on ticket detail (admin, assigned agent)
 - [ ] 6. People page (admin) and reassign
 - [ ] 7. Organisations page (superadmin): list and create; click one to see its admins, agents

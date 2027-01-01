@@ -3,6 +3,7 @@ import Header from "./components/Header";
 import AuthProvider from "./context/AuthProvider";
 import { useAuth } from "./context/auth-context";
 import LoginPage from "./pages/LoginPage";
+import NewTicketPage from "./pages/NewTicketPage";
 import TicketDetailPage from "./pages/TicketDetailPage";
 import TicketsPage from "./pages/TicketsPage";
 
@@ -25,9 +26,14 @@ function Screen() {
         {hasTickets && (
           <Routes>
             <Route path="/" element={
-              <TicketsPage token={token} onOpen={(id) => navigate(`/tickets/${id}`)} />} />
+              <TicketsPage token={token} onOpen={(id) => navigate(`/tickets/${id}`)}
+                           onNew={() => navigate("/tickets/new")}
+                           showTabs={user.role === "admin"} />} />
+            <Route path="/tickets/new" element={
+              <NewTicketPage token={token} onCancel={() => navigate("/")}
+                             onCreated={(id) => navigate(`/tickets/${id}`, { replace: true })} />} />
             <Route path="/tickets/:id" element={
-              <TicketDetailPage token={token} role={user.role} />} />
+              <TicketDetailPage token={token} />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         )}

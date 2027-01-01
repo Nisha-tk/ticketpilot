@@ -9,11 +9,11 @@ vi.mock("../api/tickets");
 const ticket = { id: "1", title: "VPN down", description: "x", status: "open" };
 
 // Opens the page at /tickets/1
-function open(role = "user") {
+function open() {
   render(
     <MemoryRouter initialEntries={["/tickets/1"]}>
       <Routes>
-        <Route path="/tickets/:id" element={<TicketDetailPage token="abc" role={role} />} />
+        <Route path="/tickets/:id" element={<TicketDetailPage token="abc" />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -38,8 +38,9 @@ test("sends an unsolved ticket to support", async () => {
   expect(escalateTicket).toHaveBeenCalledWith("abc", "1");
 });
 
-test("agents cannot escalate", async () => {
-  open("agent");
+test("offers no escalation once an agent has the ticket", async () => {
+  getTicket.mockResolvedValue({ data: { ...ticket, status: "in_progress" } });
+  open();
   await screen.findByText("VPN down");
   expect(screen.queryByRole("button", { name: "Not solved" })).not.toBeInTheDocument();
 });

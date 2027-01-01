@@ -1,10 +1,15 @@
 import { request } from "./client";
 
-// Visible tickets
-export const listTickets = (token) => request("/tickets", { token });
+// Visible tickets; mine keeps only the ones the caller raised
+export const listTickets = (token, mine = false) =>
+  request(mine ? "/tickets?mine=true" : "/tickets", { token });
 
 // One ticket
 export const getTicket = (token, id) => request(`/tickets/${id}`, { token });
+
+// New ticket; ticket is { title, description }
+export const createTicket = (token, ticket) =>
+  request("/tickets", { method: "POST", token, body: ticket });
 
 // AI suggestion
 export const suggestFix = (token, id) =>

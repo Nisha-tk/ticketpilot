@@ -1,19 +1,19 @@
-/* Bar with a dashed tear line underneath */
+/* Slim white bar at the top */
 .header {
-  display: flex; flex-wrap: wrap; gap: 0.8rem;
-  justify-content: space-between; align-items: center;
-  padding-bottom: 0.8rem; border-bottom: 2px dashed var(--ink);
+  display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center;
+  padding: 0.6rem 1rem; background: var(--paper); color: var(--text); border-radius: 10px;
+  border-top: 3px solid var(--accent); box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
 }
-.brand { font: 2.2rem var(--heading); color: var(--accent); }
-.header-user { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
+.brand { font: 1.35rem var(--heading); color: var(--accent); }
+.header-user { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; font-size: 0.85rem; }
 .role {
-  padding: 0.1rem 0.5rem; border: 2px solid currentColor;
-  font: 700 0.75rem "Space Mono", monospace; text-transform: uppercase;
+  padding: 0.1rem 0.45rem; border: 1px solid currentColor; border-radius: 99px;
+  font: 700 0.65rem "Space Mono", monospace; text-transform: uppercase;
 }
 .header button {
-  padding: 0.4rem 0.9rem; cursor: pointer; background: var(--accent); color: #fff;
-  border: 0; border-radius: 4px; font: 1.1rem var(--heading);
+  padding: 0.3rem 0.7rem; cursor: pointer; background: transparent; color: var(--accent);
+  border: 1px solid var(--accent); border-radius: 6px; font: 600 0.8rem Inter, sans-serif;
 }
 
 /* Keeps page content centred */
-.page { max-width: 44rem; margin: 0 auto; }
+.page { max-width: 40rem; margin: 0 auto; }

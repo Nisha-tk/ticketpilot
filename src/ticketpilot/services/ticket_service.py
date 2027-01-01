@@ -11,6 +11,7 @@ from ticketpilot.core.constants import ErrorCode, Suggestion, TicketGroupBy, Tic
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Ticket, User
 from ticketpilot.repositories import ticket_repository
+from ticketpilot.repositories.ticket_repository import Scope
 from ticketpilot.schemas.ticket import TicketCreate, TicketFilter
 from ticketpilot.services import access, assignment_service
 
@@ -53,17 +54,23 @@ def get_ticket(db: Session, user: User, ticket_id: UUID) -> Ticket:
     return access.visible_ticket(db, user, ticket_id)
 
 
+# The role's limits, narrowed to the caller's own tickets when asked
+def _scope(user: User, f: TicketFilter) -> Scope:
+    allowed = access.scope_for(user)  # always checked, so roles without access are refused
+    return Scope(created_by_id=user.id) if f.mine else allowed
+
+
 # Filtered page of visible tickets
 def list_tickets(db: Session, user: User, f: TicketFilter, limit: int, offset: int):
     items, total = ticket_repository.list_by_tenant(
-        db, user.tenant_id, f, limit, offset, access.scope_for(user))
+        db, user.tenant_id, f, limit, offset, _scope(user, f))
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 # Counts of visible tickets per group
 def group_tickets(db: Session, user: User, f: TicketFilter, group_by: TicketGroupBy):
     rows = ticket_repository.count_by_group(
-        db, user.tenant_id, f, group_by, access.scope_for(user))
+        db, user.tenant_id, f, group_by, _scope(user, f))
     return [{"key": None if k is None else str(k), "count": c} for k, c in rows]
 
 

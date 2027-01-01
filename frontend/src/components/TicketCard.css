@@ -1,6 +1,6 @@
 /* Outer layer: shadow and print animation */
 .ticket {
-  max-width: 34rem; margin: 1rem auto; color: var(--text);
+  max-width: 26rem; margin: 0.5rem auto; color: var(--text);
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / 25%));
   animation: print 0.4s ease-out;
 }
@@ -11,16 +11,16 @@
         radial-gradient(circle 11px at right center, #0000 98%, #000) right / 51% 100% no-repeat;
 }
 /* Main part with red border */
-.ticket-body { flex: 1; min-width: 0; margin: 10px; padding: 0.8rem 1.2rem; border: 2px solid var(--accent); }
+.ticket-body { flex: 1; min-width: 0; margin: 5px; padding: 0.4rem 0.7rem; border: 1px solid var(--accent); }
 .ticket-body h2 { margin: 0; }
-.ticket-body button { all: unset; cursor: pointer; font: 1.7rem var(--heading); }
+.ticket-body button { all: unset; cursor: pointer; font: 1rem var(--heading); }
 .ticket-body button:focus-visible { outline: 2px solid var(--accent); }
-.ticket-body p { margin: 0.3rem 0 0.8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ticket-body p { margin: 0.2rem 0 0.4rem; font-size: 0.8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Tear-off stub */
 .ticket-stub {
-  writing-mode: vertical-rl; display: grid; place-items: center; padding: 0.8rem;
-  border-left: 2px dashed var(--text); font: 700 1rem "Space Mono", monospace;
+  writing-mode: vertical-rl; display: grid; place-items: center; padding: 0.35rem;
+  border-left: 2px dashed var(--text); font: 700 0.7rem "Space Mono", monospace;
   transform-origin: bottom left; transition: transform 0.2s;
 }
 .ticket:hover .ticket-stub { transform: rotate(2deg); }
@@ -28,7 +28,7 @@
 /* Rubber stamp */
 .stamp {
   display: inline-block; padding: 0.1rem 0.6rem; border: 3px double currentColor;
-  font: 700 0.8rem "Space Mono", monospace; text-transform: uppercase;
+  font: 700 0.65rem "Space Mono", monospace; text-transform: uppercase;
   transform: rotate(-6deg); animation: thump 0.3s ease-out;
 }
 .stamp-open { color: #1f4e79; }

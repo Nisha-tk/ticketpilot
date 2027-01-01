@@ -1,3 +1,6 @@
+// Longest title the backend accepts
+export const TITLE_MAX_LENGTH = 255;
+
 // Labels for the backend's ticket statuses
 export const STATUS_LABELS = {
   open: "Open",

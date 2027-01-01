@@ -323,3 +323,20 @@ def test_agent_own_ticket_escalates_from_suggest(client, make_org, add_user):
     assert client.post(f"{url}/suggest", headers=agent).status_code == 200
     after = client.get(url, headers=agent).json()["data"]
     assert after["assigned_to_id"] == user_id(client, other)
+
+
+# "mine" narrows list and stats to the caller's own tickets, inside their organisation
+def test_mine_filter(client, make_org):
+    acme, rival = make_org("Acme"), make_org("Other")
+    own = make_ticket(client, acme.admin)
+    make_ticket(client, acme.user)
+    make_ticket(client, rival.admin)
+
+    def listed(**params):
+        page = client.get("/tickets", headers=acme.admin, params=params).json()["data"]
+        return page["total"], {t["id"] for t in page["items"]}
+
+    assert listed()[0] == 2
+    assert listed(mine=True) == (1, {own["id"]})
+    stats = client.get("/tickets/stats", headers=acme.admin, params={"mine": True}).json()["data"]
+    assert sum(row["count"] for row in stats) == 1
