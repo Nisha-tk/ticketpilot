@@ -1,0 +1,19 @@
+/* Row above the ticket list */
+.toolbar {
+  max-width: 26rem; margin: 0.9rem auto; display: flex; flex-wrap: wrap; gap: 0.5rem;
+  justify-content: space-between; align-items: center;
+}
+.toolbar button {
+  padding: 0.35rem 0.75rem; cursor: pointer; background: var(--accent); color: #fff;
+  border: 0; border-radius: 6px; font: 600 0.8rem Inter, sans-serif;
+}
+/* Keeps the New ticket button on the right, with or without tabs */
+.toolbar > button { margin-left: auto; }
+
+/* All tickets and My tickets, joined into one switch; the open one is filled */
+.tabs {
+  display: flex; gap: 2px; padding: 2px; background: var(--paper);
+  border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+}
+.toolbar .tabs button { padding: 0.25rem 0.65rem; background: transparent; color: var(--text); }
+.toolbar .tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }

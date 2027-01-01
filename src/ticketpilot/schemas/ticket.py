@@ -46,6 +46,7 @@ class TicketFilter(BaseModel):
     search: str | None = Field(default=None, max_length=100)
     created_from: datetime | None = None
     created_to: datetime | None = None
+    mine: bool = False  # only tickets the caller raised
 
 
 # One page of tickets

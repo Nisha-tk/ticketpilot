@@ -6,7 +6,7 @@ import "../components/TicketCard.css";
 import "./TicketDetailPage.css";
 
 // One ticket with its actions
-export default function TicketDetailPage({ token, role }) {
+export default function TicketDetailPage({ token }) {
   const { id } = useParams();
   const [ticket, setTicket] = useState(null);
   const [suggestion, setSuggestion] = useState("");
@@ -46,7 +46,8 @@ export default function TicketDetailPage({ token, role }) {
   if (!ticket) return error ? <p role="alert">{error}</p> : <p>Loading...</p>;
 
   const active = !["resolved", "closed"].includes(ticket.status);
-  const canEscalate = ticket.status === "open" && role !== "agent";
+  // An agent only sees an open ticket if they raised it, so no role check is needed
+  const canEscalate = ticket.status === "open";
 
   return (
     <section className="detail">

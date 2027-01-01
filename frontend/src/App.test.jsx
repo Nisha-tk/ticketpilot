@@ -19,6 +19,14 @@ test("remembers the user after a refresh", async () => {
   expect(await screen.findByText("Welcome, Nisha")).toBeInTheDocument();
 });
 
+test.each(["admin", "agent", "user"])("%s can open the new ticket form", async (role) => {
+  window.history.pushState({}, "", "/");
+  getMe.mockResolvedValue({ data: { first_name: "Nisha", role } });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "New ticket" }));
+  expect(screen.getByRole("heading", { name: "New ticket" })).toBeInTheDocument();
+});
+
 test("logs out", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "Log out" }));

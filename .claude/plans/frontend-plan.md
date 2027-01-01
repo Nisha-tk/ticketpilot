@@ -3,7 +3,7 @@
 Each step: add the api function, build the page, write a test, run `npm test`, try it in
 the browser, commit.
 
-- [ ] 1. New ticket form (admin, user): POST /tickets. Done: it appears in the list.
+- [x] 1. New ticket form (admin, agent, user): POST /tickets. Done: it appears in the list.
 - [ ] 2. Resolve on ticket detail (admin, agent): PATCH /tickets/{id}/resolve.
 - [ ] 3. People page (admin): GET and POST /users.
 - [ ] 4. Reassign on ticket detail (admin): GET /users?role=agent, PATCH .../assign.

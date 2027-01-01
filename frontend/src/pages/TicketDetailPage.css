@@ -1,13 +1,13 @@
 /* Paper sheet for one ticket */
 .detail {
-  margin-top: 1.5rem; padding: 1.5rem; background: var(--paper); color: var(--text);
-  border: 2px solid var(--accent); border-radius: 10px; outline: 8px solid var(--paper);
+  margin-top: 1rem; padding: 1.25rem; background: var(--paper); color: var(--text);
+  border-top: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
 }
 .detail a { color: inherit; }
-.detail h1 { margin: 0.5rem 0; font: 2.2rem var(--heading); }
+.detail h1 { margin: 0.5rem 0; font: 1.4rem var(--heading); }
 .detail button {
-  margin-right: 0.6rem; padding: 0.5rem 1rem; cursor: pointer; background: var(--accent);
-  color: #fff; border: 0; border-radius: 4px; font: 1.2rem var(--heading);
+  margin-right: 0.6rem; padding: 0.4rem 0.9rem; cursor: pointer; background: var(--accent);
+  color: #fff; border: 0; border-radius: 6px; font: 600 0.85rem Inter, sans-serif;
 }
 .detail button:disabled { opacity: 0.6; }
 .suggestion { white-space: pre-line; padding: 1rem; background: var(--field); border: 1px dashed var(--text); }
