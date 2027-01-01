@@ -18,13 +18,15 @@ def get_by_email(db: Session, email: str) -> User | None:
     return db.scalar(select(User).where(User.email == email))
 
 
-# Agent of this tenant with the fewest tickets in progress
-def find_least_busy_agent(db: Session, tenant_id: UUID) -> User | None:
+# Agent of this tenant with the fewest tickets in progress, skipping one person
+def find_least_busy_agent(db: Session, tenant_id: UUID,
+                          skip_id: UUID | None = None) -> User | None:
     active = and_(Ticket.assigned_to_id == User.id,
                   Ticket.status == TicketStatus.IN_PROGRESS)
     stmt = (select(User)
             .outerjoin(Ticket, active)  # keeps agents with zero tickets
-            .where(User.tenant_id == tenant_id, User.role == Role.AGENT)
+            .where(User.tenant_id == tenant_id, User.role == Role.AGENT,
+                   User.id != skip_id)  # with no skip_id this keeps everyone
             .group_by(User.id)
             .order_by(func.count(Ticket.id), User.created_at)
             .limit(1))

@@ -1,10 +1,12 @@
 # Whole-backend tests, role by role
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
-from conftest import PASSWORD
+from conftest import PASSWORD, TestSession
 
 from ticketpilot.core.constants import Suggestion
+from ticketpilot.models import Ticket
 
 
 # Creates a ticket and returns its data
@@ -13,6 +15,18 @@ def make_ticket(client, headers, title="VPN down", description="cannot connect t
                            json={"title": title, "description": description})
     assert response.status_code == 201, response.text
     return response.json()["data"]
+
+
+# The logged-in person's id
+def user_id(client, headers) -> str:
+    return client.get("/auth/me", headers=headers).json()["data"]["id"]
+
+
+# Makes a person the creator of a ticket directly in the database
+def set_creator(client, ticket, headers):
+    with TestSession() as db:
+        db.get(Ticket, UUID(ticket["id"])).created_by_id = UUID(user_id(client, headers))
+        db.commit()
 
 
 # Each role sees only what it should
@@ -195,3 +209,117 @@ def test_list_users(client, make_org):
     people = client.get("/users", headers=acme.admin).json()["data"]
     assert {p["email"] for p in people} == {"admin@acme.com", "user@acme.com"}
     assert client.get("/users", headers=acme.user).status_code == 403
+
+
+# The creator is skipped by auto-assignment, even when least busy
+def test_creator_is_never_auto_assigned(client, make_org, add_user):
+    acme = make_org("Acme")
+    creator = add_user(acme.admin, "creator@acme.com", "agent")
+    other = add_user(acme.admin, "other@acme.com", "agent")
+    # Give the other agent one ticket, so the creator is the least busy
+    first = make_ticket(client, acme.user)
+    client.post(f"/tickets/{first['id']}/escalate", headers=acme.admin)
+    client.patch(f"/tickets/{first['id']}/assign", headers=acme.admin,
+                 json={"agent_id": user_id(client, other)})
+
+    own = make_ticket(client, acme.user)
+    set_creator(client, own, creator)
+    response = client.post(f"/tickets/{own['id']}/escalate", headers=acme.admin)
+    assert response.json()["data"]["assigned_to_id"] == user_id(client, other)
+
+
+# With only the creator as agent the ticket waits for another one
+def test_own_ticket_waits_for_another_agent(client, make_org, add_user):
+    acme = make_org("Acme")
+    creator = add_user(acme.admin, "creator@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    set_creator(client, ticket, creator)
+    url = f"/tickets/{ticket['id']}"
+
+    waiting = client.post(f"{url}/escalate", headers=acme.admin).json()["data"]
+    assert waiting["status"] == "escalated"
+    assert waiting["assigned_to_id"] is None
+
+    other = add_user(acme.admin, "other@acme.com", "agent")
+    taken = client.get(url, headers=acme.admin).json()["data"]
+    assert taken["assigned_to_id"] == user_id(client, other)
+
+
+# An admin cannot give a ticket to the agent who raised it
+def test_reassign_refuses_creator(client, make_org, add_user):
+    acme = make_org("Acme")
+    creator = add_user(acme.admin, "creator@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    set_creator(client, ticket, creator)
+
+    response = client.patch(f"/tickets/{ticket['id']}/assign", headers=acme.admin,
+                            json={"agent_id": user_id(client, creator)})
+    assert response.status_code == 400
+
+
+# An agent sees tickets they raised or are assigned to, and no others
+def test_agent_sees_own_and_assigned(client, make_org, add_user):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    assigned, own, other = (make_ticket(client, acme.user) for _ in range(3))
+    client.post(f"/tickets/{assigned['id']}/escalate", headers=acme.user)
+    set_creator(client, own, agent)
+
+    page = client.get("/tickets", headers=agent).json()["data"]
+    assert {t["id"] for t in page["items"]} == {assigned["id"], own["id"]}
+    stats = client.get("/tickets/stats", headers=agent).json()["data"]
+    assert sum(row["count"] for row in stats) == 2
+    assert client.get(f"/tickets/{own['id']}", headers=agent).status_code == 200
+    assert client.get(f"/tickets/{other['id']}", headers=agent).status_code == 404
+
+
+# On a ticket they raised, an agent cannot resolve or upload; the assigned agent can
+def test_creator_agent_cannot_handle_own_ticket(client, make_org, add_user):
+    acme = make_org("Acme")
+    creator = add_user(acme.admin, "creator@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    set_creator(client, ticket, creator)
+    other = add_user(acme.admin, "other@acme.com", "agent")
+    client.post(f"/tickets/{ticket['id']}/escalate", headers=acme.admin)
+
+    def resolve(headers):
+        return client.patch(f"/tickets/{ticket['id']}/resolve", headers=headers,
+                            json={"resolution": "Restarted the VPN"}).status_code
+
+    def upload(headers):
+        files = {"file": ("vpn.txt", b"Restart the VPN")}
+        return client.post("/documents", headers=headers, files=files,
+                           params={"ticket_id": ticket["id"]}).status_code
+
+    assert upload(creator) == 403
+    assert resolve(creator) == 403
+    assert upload(other) == 202
+    assert resolve(other) == 200
+
+
+# An agent raises a ticket and sends it to support: someone else gets it
+def test_agent_raises_and_escalates(client, make_org, add_user):
+    acme, rival = make_org("Acme"), make_org("Other")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    other = add_user(acme.admin, "other@acme.com", "agent")
+    outsider = add_user(rival.admin, "agent@other.com", "agent")
+
+    ticket = make_ticket(client, agent)
+    url = f"/tickets/{ticket['id']}"
+    assert client.get(url, headers=outsider).status_code == 404
+    assert client.post(f"{url}/escalate", headers=outsider).status_code == 404
+
+    sent = client.post(f"{url}/escalate", headers=agent).json()["data"]
+    assert sent["assigned_to_id"] == user_id(client, other)
+
+
+# "Ask AI" with no answer also sends an agent's own ticket to another agent
+def test_agent_own_ticket_escalates_from_suggest(client, make_org, add_user):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    other = add_user(acme.admin, "other@acme.com", "agent")
+    url = f"/tickets/{make_ticket(client, agent)['id']}"
+
+    assert client.post(f"{url}/suggest", headers=agent).status_code == 200
+    after = client.get(url, headers=agent).json()["data"]
+    assert after["assigned_to_id"] == user_id(client, other)

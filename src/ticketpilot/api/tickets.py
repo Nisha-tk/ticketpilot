@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from ticketpilot.api.deps import admin_only, requesters, staff, tenant_member
+from ticketpilot.api.deps import admin_only, staff, tenant_member
 from ticketpilot.core.constants import Message, Pagination, SimilarSearch, TicketGroupBy
 from ticketpilot.core.database import get_db
 from ticketpilot.core.responses import ApiResponse, ok
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 # Create
 @router.post("", response_model=ApiResponse[TicketRead], status_code=status.HTTP_201_CREATED)
-def create_ticket(data: TicketCreate, user: User = Depends(requesters),
+def create_ticket(data: TicketCreate, user: User = Depends(tenant_member),
                   db: Session = Depends(get_db)):
     return ok(Message.CREATED, ticket_service.create_ticket(db, user, data))
 
@@ -71,7 +71,7 @@ def suggest(ticket_id: UUID, user: User = Depends(tenant_member),
 
 # "Not solved": send to support
 @router.post("/{ticket_id}/escalate", response_model=ApiResponse[TicketRead])
-def escalate(ticket_id: UUID, user: User = Depends(requesters), db: Session = Depends(get_db)):
+def escalate(ticket_id: UUID, user: User = Depends(tenant_member), db: Session = Depends(get_db)):
     return ok(Message.ESCALATED, ticket_service.escalate_ticket(db, user, ticket_id))
 
 
