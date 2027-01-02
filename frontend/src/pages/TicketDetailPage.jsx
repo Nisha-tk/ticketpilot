@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { confirmFix, escalateTicket, getTicket, suggestFix } from "../api/tickets";
+import AssignAgent from "../components/AssignAgent";
 import ResolveForm from "../components/ResolveForm";
 import { STATUS_LABELS } from "../constants";
 import "../components/TicketCard.css";
@@ -70,7 +71,7 @@ export default function TicketDetailPage({ token, user }) {
     run(async () => {});
   }
 
-  // Someone else resolved it first: reload, then say why
+  // Someone else finished it first: reload, then say why
   async function conflict(message) {
     setResolving(false);
     await run(async () => {});
@@ -94,6 +95,12 @@ export default function TicketDetailPage({ token, user }) {
       </span>
       <p>{ticket.description}</p>
       {ticket.resolution && <p><strong>Fix:</strong> {ticket.resolution}</p>}
+
+      {/* Only the admin moves tickets; the backend checks this again */}
+      {active && user.role === "admin" && (
+        <AssignAgent token={token} ticket={ticket} onConflict={conflict}
+                     onAssigned={() => run(async () => {})} />
+      )}
 
       {active && <button onClick={askAI} disabled={busy}>Ask AI</button>}
       {canEscalate && <button onClick={notSolved} disabled={busy}>Not solved</button>}

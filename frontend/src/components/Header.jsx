@@ -10,6 +10,7 @@ export default function Header({ user, onLogout, onGo }) {
           <button onClick={() => onGo("/")}>Tickets</button>
           <button onClick={() => onGo("/dashboard")}>Dashboard</button>
           <button onClick={() => onGo("/documents")}>Documents</button>
+          <button onClick={() => onGo("/people")}>People</button>
         </nav>
       )}
       <div className="header-user">

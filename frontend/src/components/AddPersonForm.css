@@ -1,0 +1,15 @@
+/* The add-person form inside the white panel */
+.add-person { display: flex; flex-direction: column; gap: 0.6rem; }
+.add-person h3 { margin: 0; }
+.add-person label { display: flex; flex-direction: column; gap: 0.3rem; }
+.add-person input, .add-person select {
+  padding: 0.5rem; font: 0.95rem Inter, sans-serif; background: var(--field); color: var(--text);
+  border: 1px dashed var(--text); border-radius: 4px;
+}
+/* Named through .panel so it wins over the panel's link-like buttons */
+.panel .add-person button {
+  align-self: flex-start; padding: 0.4rem 0.9rem; background: var(--accent); color: #fff;
+  border-radius: 6px; font: 600 0.85rem Inter, sans-serif; text-decoration: none;
+}
+.panel .add-person button:disabled { opacity: 0.6; }
+.add-person p { margin: 0; color: #8f1d35; font-weight: 600; }

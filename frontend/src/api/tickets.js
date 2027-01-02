@@ -34,3 +34,8 @@ export const getSummary = (token) => request("/tickets/summary", { token });
 // Tickets assigned to one agent (admin only)
 export const listAgentTickets = (token, agentId) =>
   request(`/tickets?assigned_to=${agentId}&limit=${PAGE_MAX}`, { token });
+
+
+// Move a ticket to another agent (admin only)
+export const reassignTicket = (token, id, agentId) =>
+  request(`/tickets/${id}/assign`, { method: "PATCH", token, body: { agent_id: agentId } });

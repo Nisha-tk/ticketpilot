@@ -38,6 +38,8 @@ They also take `assigned_to=<agent id>` (admin only); that list puts unfinished 
   A new agent receives waiting tickets.
 - An agent sees tickets assigned to them or raised by them. A ticket is never assigned
   (automatically or by reassign) to the person who raised it.
+- Reassign (admin): any unfinished ticket, to an agent of the same organisation; it becomes
+  in_progress. A finished ticket gives 409.
 - Suggest: description under 6 words asks for more info. Otherwise search resolved tickets
   and chunks of general documents and this ticket's own files (score >= 0.72) and ask the LLM using only those.
   No answer (empty, or the fallback sentence with small
