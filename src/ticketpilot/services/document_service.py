@@ -47,3 +47,9 @@ def process(db: Session, tenant_id: UUID, filename: str, data: bytes,
     document_repository.replace(db, tenant_id, filename, chunks, ticket_id)
     db.commit()
     return len(chunks)
+
+
+# The tenant's uploaded files (the API allows admins only)
+def list_documents(db: Session, user: User, limit: int, offset: int):
+    items, total = document_repository.list_files(db, user.tenant_id, limit, offset)
+    return {"items": items, "total": total, "limit": limit, "offset": offset}

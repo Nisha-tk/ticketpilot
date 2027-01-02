@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getMe, logout } from "./api/auth";
-import { listTickets } from "./api/tickets";
+import { getSummary, listTickets } from "./api/tickets";
 import App from "./App";
 
 vi.mock("./api/auth");
@@ -32,4 +32,22 @@ test("logs out", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
   expect(await screen.findByRole("button", { name: "Admit me" })).toBeInTheDocument();
   expect(localStorage.getItem("token")).toBeNull();
+});
+
+test("an admin can open the dashboard", async () => {
+  window.history.pushState({}, "", "/");
+  getSummary.mockResolvedValue({ data: { total: 0, solved_by_ai: 0, by_status: {}, agents: [] } });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Dashboard" }));
+  expect(await screen.findByText("No agents yet.")).toBeInTheDocument();
+});
+
+test.each(["agent", "user"])("%s gets no admin links or pages", async (role) => {
+  window.history.pushState({}, "", "/dashboard");
+  getMe.mockResolvedValue({ data: { first_name: "Nisha", role } });
+  getSummary.mockClear();
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "New ticket" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Dashboard" })).not.toBeInTheDocument();
+  expect(getSummary).not.toHaveBeenCalled();
 });

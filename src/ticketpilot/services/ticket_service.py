@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ticketpilot import tasks
 from ticketpilot.core.constants import (
-    FINISHED_STATUSES, ErrorCode, Suggestion, TicketGroupBy, TicketStatus,
+    FINISHED_STATUSES, ErrorCode, Role, Suggestion, TicketGroupBy, TicketStatus,
 )
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Ticket, User
@@ -59,6 +59,9 @@ def get_ticket(db: Session, user: User, ticket_id: UUID) -> Ticket:
 # The role's limits, narrowed to the caller's own tickets when asked
 def _scope(user: User, f: TicketFilter) -> Scope:
     allowed = access.scope_for(user)  # always checked, so roles without access are refused
+    # Only an admin may pick whose work to look at
+    if f.assigned_to and user.role != Role.ADMIN:
+        raise AppError(ErrorCode.FORBIDDEN)
     return Scope(created_by_id=user.id) if f.mine else allowed
 
 

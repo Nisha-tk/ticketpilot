@@ -32,6 +32,8 @@ def _scope_conditions(scope: Scope) -> list:
 # Tenant, scope and filter conditions shared by list and stats
 def _conditions(tenant_id: UUID, f: TicketFilter, scope: Scope) -> list:
     conditions = [Ticket.tenant_id == tenant_id, *_scope_conditions(scope)]
+    if f.assigned_to:
+        conditions.append(Ticket.assigned_to_id == f.assigned_to)
     if f.status:
         conditions.append(Ticket.status == f.status)
     if f.search:
@@ -66,8 +68,11 @@ def list_by_tenant(db: Session, tenant_id: UUID, f: TicketFilter,
                    limit: int, offset: int, scope: Scope = Scope()):
     where = _conditions(tenant_id, f, scope)
     total = db.scalar(select(func.count()).select_from(Ticket).where(*where))
+    order = [Ticket.created_at.desc(), Ticket.id]
+    if f.assigned_to:  # one agent's work: unfinished first (False sorts before True)
+        order.insert(0, Ticket.status.in_(FINISHED_STATUSES))
     stmt = (select(Ticket).where(*where)
-            .order_by(Ticket.created_at.desc(), Ticket.id)
+            .order_by(*order)
             .limit(limit).offset(offset))
     return list(db.scalars(stmt)), total
 

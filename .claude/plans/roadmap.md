@@ -13,7 +13,7 @@ Agreed role changes. Until a feature is merged, CLAUDE.md still describes the cu
 - [x] 5. Resolve on ticket detail (assigned agent only)
 - [x] 5a. "This solved it": the raiser confirms the AI fix; the server saves its own answer
 - [x] 5b. Admin numbers (backend): total, by status, open and solved per agent
-- [ ] 5c. Admin pages: dashboard, agents and their tickets, documents list
+- [x] 5c. Admin pages: dashboard, agents and their tickets, documents list
 - [ ] 6. People page (admin) and reassign
 - [ ] 7. Organisations page (superadmin): list and create; click one to see its admins, agents
       and tickets (read-only). Add `is_active` to TenantRead

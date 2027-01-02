@@ -25,6 +25,9 @@
 }
 .ticket:hover .ticket-stub { transform: rotate(2deg); }
 
+/* Shown when the AI answer was the fix */
+.by-ai { margin-left: 0.6rem; font: 700 0.65rem "Space Mono", monospace; }
+
 /* Rubber stamp */
 .stamp {
   display: inline-block; padding: 0.1rem 0.6rem; border: 3px double currentColor;

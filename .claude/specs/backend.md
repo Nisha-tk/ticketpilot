@@ -25,9 +25,11 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | PATCH /tickets/{id}/assign | admin |
 | PATCH /tickets/{id}/resolve | agent (assigned only) |
 | POST /tickets/{id}/confirm-fix | the raiser (admin, agent, user) |
+| GET /documents | admin |
 | POST /documents?ticket_id= | admin, agent (ticket_id required, assigned only) |
 
 `GET /tickets` and `/tickets/stats` take `mine=true`: only tickets the caller raised.
+They also take `assigned_to=<agent id>` (admin only); that list puts unfinished tickets first.
 
 ## Flows
 - Ticket status: open -> escalated (no agent yet) -> in_progress -> resolved.

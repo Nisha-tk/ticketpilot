@@ -17,6 +17,7 @@ export default function TicketCard({ ticket, onOpen }) {
           <span key={ticket.status} className={`stamp stamp-${ticket.status}`}>
             {STATUS_LABELS[ticket.status]}
           </span>
+          {ticket.solved_by_ai && <span className="by-ai">Solved by AI</span>}
         </div>
         <div className="ticket-stub">N° {number}</div>
       </div>

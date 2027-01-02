@@ -1,0 +1,13 @@
+/* White panel, like the ticket cards */
+.panel {
+  max-width: 26rem; margin: 0.9rem auto; padding: 0.8rem 1rem; color: var(--text);
+  background: var(--paper); border-radius: 10px; box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
+.panel h2 { margin: 0 0 0.5rem; font: 1rem var(--heading); }
+.panel table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.panel th, .panel td { padding: 0.3rem 0.4rem 0.3rem 0; text-align: left; border-bottom: 1px solid var(--field); }
+.panel td { overflow-wrap: anywhere; }
+.panel button, .panel a {
+  padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+  color: var(--accent); text-decoration: underline;
+}
