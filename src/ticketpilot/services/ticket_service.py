@@ -12,7 +12,7 @@ from ticketpilot.core.constants import (
 )
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Ticket, User
-from ticketpilot.repositories import ticket_repository
+from ticketpilot.repositories import ticket_repository, user_repository
 from ticketpilot.repositories.ticket_repository import Scope
 from ticketpilot.schemas.ticket import TicketCreate, TicketFilter
 from ticketpilot.services import access, assignment_service
@@ -74,6 +74,18 @@ def group_tickets(db: Session, user: User, f: TicketFilter, group_by: TicketGrou
     rows = ticket_repository.count_by_group(
         db, user.tenant_id, f, group_by, _scope(user, f))
     return [{"key": None if k is None else str(k), "count": c} for k, c in rows]
+
+
+# Organisation totals and per-agent numbers (the API allows admins only)
+def summarize_tickets(db: Session, user: User):
+    by_status = dict.fromkeys(TicketStatus, 0)  # a status with no tickets shows 0
+    solved_by_ai = 0
+    for status, count, by_ai in ticket_repository.count_by_status(db, user.tenant_id):
+        by_status[status] = count
+        solved_by_ai += by_ai
+    return {"total": sum(by_status.values()), "by_status": by_status,
+            "solved_by_ai": solved_by_ai,
+            "agents": user_repository.count_agent_tickets(db, user.tenant_id)}
 
 
 # Close matches only

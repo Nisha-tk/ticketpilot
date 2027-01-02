@@ -85,6 +85,14 @@ def count_by_group(db: Session, tenant_id: UUID, f: TicketFilter,
     return db.execute(stmt).all()
 
 
+# Per status: all tickets, and how many of them the AI answer solved
+def count_by_status(db: Session, tenant_id: UUID):
+    stmt = (select(Ticket.status, func.count(), func.count().filter(Ticket.solved_by_ai))
+            .where(Ticket.tenant_id == tenant_id)
+            .group_by(Ticket.status))
+    return db.execute(stmt).all()
+
+
 # Closest tickets by meaning; can be limited to resolved ones
 def find_similar(db: Session, ticket: Ticket, limit: int, resolved_only: bool = False):
     distance = Ticket.embedding.cosine_distance(ticket.embedding)

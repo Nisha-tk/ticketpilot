@@ -11,7 +11,7 @@ from ticketpilot.core.responses import ApiResponse, ok
 from ticketpilot.models import User
 from ticketpilot.schemas.ticket import (
     SimilarTicket, TicketCreate, TicketFilter, TicketGroupCount, TicketPage,
-    TicketRead, TicketReassign, TicketResolve, TicketSuggestion,
+    TicketRead, TicketReassign, TicketResolve, TicketSuggestion, TicketSummary,
 )
 from ticketpilot.services import suggestion_service, ticket_service
 
@@ -42,6 +42,12 @@ def list_tickets(
 def stats(group_by: TicketGroupBy = TicketGroupBy.STATUS, filters: TicketFilter = Depends(),
           user: User = Depends(tenant_member), db: Session = Depends(get_db)):
     return ok(Message.LOADED, ticket_service.group_tickets(db, user, filters, group_by))
+
+
+# Admin numbers; must stay above /{ticket_id}
+@router.get("/summary", response_model=ApiResponse[TicketSummary])
+def summary(user: User = Depends(admin_only), db: Session = Depends(get_db)):
+    return ok(Message.LOADED, ticket_service.summarize_tickets(db, user))
 
 
 # One ticket

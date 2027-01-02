@@ -74,3 +74,19 @@ class TicketSuggestion(BaseModel):
     suggestion: str
     based_on: list[UUID]
     can_confirm: bool  # may the caller press "This solved it"?
+
+
+# One agent's numbers
+class AgentNumbers(BaseModel):
+    id: UUID
+    first_name: str
+    open: int
+    solved: int
+
+
+# The admin's numbers for their organisation
+class TicketSummary(BaseModel):
+    total: int
+    by_status: dict[TicketStatus, int]
+    solved_by_ai: int
+    agents: list[AgentNumbers]
