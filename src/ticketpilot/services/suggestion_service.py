@@ -26,12 +26,25 @@ def _retrieve(db: Session, ticket: Ticket) -> tuple[list, list]:
     return close(tickets), close(chunks)
 
 
+# Ignores capitals, line breaks, extra spaces, quotes and the final full stop
+def _simple(text: str) -> str:
+    return " ".join(text.split()).strip(Suggestion.IGNORED_EDGES).casefold()
+
+
 # Is this reply empty, or the fallback sentence with small differences?
 def _is_no_answer(reply: str) -> bool:
-    # Ignore capitals, line breaks, extra spaces, quotes and the final full stop
-    def simple(text: str) -> str:
-        return " ".join(text.split()).strip(Suggestion.IGNORED_EDGES).casefold()
-    return simple(reply) in ("", simple(Suggestion.FALLBACK_MESSAGE))
+    return _simple(reply) in ("", _simple(Suggestion.FALLBACK_MESSAGE))
+
+
+# Saves the raiser's latest answer; True means they can confirm it
+def _remember(db: Session, user: User, ticket: Ticket,
+              answer: str | None, used_files: bool = False) -> bool:
+    # Other people's Ask AI never changes what the raiser confirms
+    if user.id != ticket.created_by_id:
+        return False
+    saved = ticket_repository.save_ai_answer(db, ticket, answer, used_files)
+    db.commit()
+    return saved and answer is not None
 
 
 # Asks the LLM using only the retrieved sources
@@ -55,7 +68,8 @@ def _ask_llm(ticket: Ticket, tickets: list, chunks: list) -> str:
 def suggest_fix(db: Session, user: User, ticket_id: UUID) -> dict:
     ticket = access.visible_ticket(db, user, ticket_id)
     if len(ticket.description.split()) < Suggestion.MIN_WORDS:
-        return {"suggestion": Suggestion.MORE_INFO_MESSAGE, "based_on": []}
+        _remember(db, user, ticket, None)
+        return {"suggestion": Suggestion.MORE_INFO_MESSAGE, "based_on": [], "can_confirm": False}
 
     tickets, chunks = _retrieve(db, ticket)
     answer = (_ask_llm(ticket, tickets, chunks) if tickets or chunks
@@ -64,6 +78,17 @@ def suggest_fix(db: Session, user: User, ticket_id: UUID) -> dict:
     # No answer: show the standard message and send an open ticket to support
     if _is_no_answer(answer):
         answer = Suggestion.FALLBACK_MESSAGE
+        _remember(db, user, ticket, None)
+        can_confirm = False
         if ticket.status == TicketStatus.OPEN:
             assignment_service.escalate(db, ticket)
-    return {"suggestion": answer, "based_on": [x.id for x in [*tickets, *chunks]]}
+    # A request for more details is not a fix
+    elif _simple(answer) == _simple(Suggestion.MORE_INFO_MESSAGE):
+        _remember(db, user, ticket, None)
+        can_confirm = False
+    else:
+        # Chunks with a ticket id come from this ticket's own files
+        used_files = any(c.ticket_id is not None for c in chunks)
+        can_confirm = _remember(db, user, ticket, answer, used_files)
+    return {"suggestion": answer, "based_on": [x.id for x in [*tickets, *chunks]],
+            "can_confirm": can_confirm}

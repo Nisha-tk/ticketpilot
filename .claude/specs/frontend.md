@@ -5,7 +5,7 @@ React + Vite in JavaScript, react-router-dom, Vitest + Testing Library. Port 517
 ## Built
 Login, saved session, header with logout, ticket list, ticket detail (Ask AI, Not solved),
 new ticket form, All/My tickets tabs (admin),
-resolve on ticket detail.
+resolve on ticket detail, "This solved it" under the AI answer.
 
 ## Not built
 Reassign, people, organisations, document upload,

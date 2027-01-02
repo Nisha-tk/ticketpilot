@@ -24,6 +24,7 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | POST /tickets/{id}/escalate | admin, agent (own ticket), user |
 | PATCH /tickets/{id}/assign | admin |
 | PATCH /tickets/{id}/resolve | agent (assigned only) |
+| POST /tickets/{id}/confirm-fix | the raiser (admin, agent, user) |
 | POST /documents?ticket_id= | admin, agent (ticket_id required, assigned only) |
 
 `GET /tickets` and `/tickets/stats` take `mine=true`: only tickets the caller raised.
@@ -39,6 +40,9 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
   and chunks of general documents and this ticket's own files (score >= 0.72) and ask the LLM using only those.
   No answer (empty, or the fallback sentence with small
   differences): fallback message and an open ticket is escalated.
+- Confirm: the raiser's Ask AI saves a real answer (`ai_answer`); a "no fix" or "more details"
+  reply clears it. Confirm copies it into the fix and sets `solved_by_ai`. A confirmed fix that
+  used the ticket's own files is never a source for other tickets.
 - Embeddings: fastembed bge-small-en-v1.5, 384 dimensions.
 - Auth: Argon2 passwords, JWT for 30 minutes, logout blocklist in Redis, a password change
   ends old tokens.

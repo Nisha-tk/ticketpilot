@@ -7,7 +7,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ticketpilot import tasks
-from ticketpilot.core.constants import ErrorCode, Suggestion, TicketGroupBy, TicketStatus
+from ticketpilot.core.constants import (
+    FINISHED_STATUSES, ErrorCode, Suggestion, TicketGroupBy, TicketStatus,
+)
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.models import Ticket, User
 from ticketpilot.repositories import ticket_repository
@@ -100,9 +102,25 @@ def resolve_ticket(db: Session, user: User, ticket_id: UUID, resolution: str) ->
     ticket = access.visible_ticket(db, user, ticket_id)
     access.require_handler(user, ticket)
     # A finished ticket keeps the fix it already has
-    if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+    if ticket.status in FINISHED_STATUSES:
         raise AppError(ErrorCode.TICKET_CLOSED)
     ticket_repository.resolve(db, ticket, resolution)
+    db.commit()
+    db.refresh(ticket)
+    return ticket
+
+# "This solved it": the raiser accepts the saved AI answer as the fix
+def confirm_fix(db: Session, user: User, ticket_id: UUID) -> Ticket:
+    ticket = access.visible_ticket(db, user, ticket_id)
+    if user.id != ticket.created_by_id:
+        raise AppError(ErrorCode.FORBIDDEN)
+    if ticket.status in FINISHED_STATUSES:
+        raise AppError(ErrorCode.TICKET_CLOSED)
+    if ticket.ai_answer is None:
+        raise AppError(ErrorCode.NO_AI_ANSWER)
+    # Someone may have finished it since the checks above
+    if not ticket_repository.confirm_ai_answer(db, ticket):
+        raise AppError(ErrorCode.TICKET_CLOSED)
     db.commit()
     db.refresh(ticket)
     return ticket

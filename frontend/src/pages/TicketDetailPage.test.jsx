@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
-import { escalateTicket, getTicket, resolveTicket, suggestFix } from "../api/tickets";
+import { confirmFix, escalateTicket, getTicket, resolveTicket, suggestFix } from "../api/tickets";
 import TicketDetailPage from "./TicketDetailPage";
 
 vi.mock("../api/tickets");
@@ -95,4 +95,60 @@ test("reloads and explains when someone else resolved it first", async () => {
   await saveFix();
   expect(await screen.findByRole("alert")).toHaveTextContent("already finished");
   expect(screen.getByText("Resolved")).toBeInTheDocument();
+});
+
+// Asks the AI; canConfirm is what the server answers
+async function ask(canConfirm = true) {
+  suggestFix.mockResolvedValue({
+    data: { suggestion: "Restart the VPN", can_confirm: canConfirm },
+  });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+  await screen.findByText("Restart the VPN");
+}
+
+const solvedButton = () => screen.queryByRole("button", { name: "This solved it" });
+const confirmed = { ...ticket, status: "resolved", resolution: "Restart the VPN" };
+
+test("offers no confirmation when the server does not allow it", async () => {
+  await ask(false);
+  expect(solvedButton()).not.toBeInTheDocument();
+});
+
+test("confirms the answer and shows it as the fix", async () => {
+  confirmFix.mockResolvedValue({});
+  await ask();
+  getTicket.mockResolvedValue({ data: confirmed });
+  fireEvent.click(solvedButton());
+  expect(await screen.findByText("Resolved")).toBeInTheDocument();
+  expect(confirmFix).toHaveBeenCalledWith("abc", "1");
+  // Shown once, as the fix, and no buttons are left
+  expect(screen.getAllByText("Restart the VPN")).toHaveLength(1);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("disables the button while saving", async () => {
+  confirmFix.mockReturnValue(new Promise(() => {})); // never finishes
+  await ask();
+  fireEvent.click(solvedButton());
+  expect(solvedButton()).toBeDisabled();
+});
+
+test("reloads and explains when the ticket was already finished", async () => {
+  confirmFix.mockRejectedValue(
+    Object.assign(new Error("Ticket is already finished"), { status: 409 }));
+  await ask();
+  getTicket.mockResolvedValue({ data: confirmed });
+  fireEvent.click(solvedButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("already finished");
+  expect(screen.getByText("Resolved")).toBeInTheDocument();
+  expect(solvedButton()).not.toBeInTheDocument();
+});
+
+test("shows another error and keeps the button", async () => {
+  confirmFix.mockRejectedValue(new Error("Server is down"));
+  await ask();
+  fireEvent.click(solvedButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Server is down");
+  expect(solvedButton()).toBeEnabled();
 });

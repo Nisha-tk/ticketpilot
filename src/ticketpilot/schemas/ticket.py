@@ -73,3 +73,4 @@ class SimilarTicket(BaseModel):
 class TicketSuggestion(BaseModel):
     suggestion: str
     based_on: list[UUID]
+    can_confirm: bool  # may the caller press "This solved it"?

@@ -19,6 +19,10 @@ export const resolveTicket = (token, id, resolution) =>
 export const suggestFix = (token, id) =>
   request(`/tickets/${id}/suggest`, { method: "POST", token });
 
+// "This solved it": the server uses the answer it saved, so nothing is sent
+export const confirmFix = (token, id) =>
+  request(`/tickets/${id}/confirm-fix`, { method: "POST", token });
+
 // "Not solved": send to support
 export const escalateTicket = (token, id) =>
   request(`/tickets/${id}/escalate`, { method: "POST", token });

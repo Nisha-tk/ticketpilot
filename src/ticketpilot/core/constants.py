@@ -20,6 +20,10 @@ class TicketStatus(StrEnum):
     CLOSED = "closed"
 
 
+# A ticket in one of these states cannot change its fix
+FINISHED_STATUSES = (TicketStatus.RESOLVED, TicketStatus.CLOSED)
+
+
 # Fields tickets can be grouped by
 class TicketGroupBy(StrEnum):
     STATUS = "status"
@@ -99,6 +103,7 @@ class ErrorCode(Enum):
     TICKET_NOT_FOUND = (HTTPStatus.NOT_FOUND, "Ticket {ticket_id} not found")
     TICKET_EXISTS = (HTTPStatus.CONFLICT, "Ticket '{external_id}' already exists")
     TICKET_CLOSED = (HTTPStatus.CONFLICT, "Ticket is already finished")
+    NO_AI_ANSWER = (HTTPStatus.CONFLICT, "There is no AI answer to confirm. Ask AI first")
     TICKET_REQUIRED = (HTTPStatus.BAD_REQUEST, "Agents must upload against a ticket")
     CANNOT_ESCALATE = (HTTPStatus.CONFLICT, "Ticket cannot be escalated")
     INVALID_ASSIGNEE = (HTTPStatus.BAD_REQUEST, "Assignee must be an agent in your organisation "
