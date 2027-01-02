@@ -458,3 +458,56 @@ def test_confirmed_fix_reuse(client, make_org, own_file):
     later = make_ticket(client, acme.user)
     asked = client.post(f"/tickets/{later['id']}/suggest", headers=acme.user).json()["data"]
     assert (first["id"] in asked["based_on"]) is not own_file
+
+
+# Gives a ticket a status and an agent directly in the database
+def set_work(client, ticket, status, agent):
+    with TestSession() as db:
+        row = db.get(Ticket, UUID(ticket["id"]))
+        row.status, row.assigned_to_id = status, UUID(user_id(client, agent))
+        db.commit()
+
+
+# The admin gets totals and per-agent numbers for their own organisation only
+def test_admin_summary(client, make_org, add_user):
+    acme, rival = make_org("Acme"), make_org("Other")
+    busy = add_user(acme.admin, "busy@acme.com", "agent")
+    upload_vpn_note(client, acme.admin, "general.txt")
+
+    # Solved by the AI answer while assigned to the only agent
+    by_ai = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    client.post(f"{by_ai}/escalate", headers=acme.user)
+    client.post(f"{by_ai}/suggest", headers=acme.user)
+    assert client.post(f"{by_ai}/confirm-fix", headers=acme.user).status_code == 200
+
+    idle = add_user(acme.admin, "idle@acme.com", "agent")
+    make_ticket(client, acme.user)  # stays open, no agent
+    for status in (TicketStatus.IN_PROGRESS, TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        set_work(client, make_ticket(client, acme.user), status, busy)
+
+    outsider = add_user(rival.admin, "agent@other.com", "agent")
+    set_work(client, make_ticket(client, rival.user), TicketStatus.IN_PROGRESS, outsider)
+
+    data = client.get("/tickets/summary", headers=acme.admin).json()["data"]
+    assert data["by_status"] == {
+        "open": 1, "escalated": 0, "in_progress": 1, "resolved": 2, "closed": 1}
+    assert data["total"] == 5
+    assert data["solved_by_ai"] == 1
+
+    # Exact rows: no email, no other organisation's agent
+    rows = {row["id"]: row for row in data["agents"]}
+    assert rows == {
+        user_id(client, busy): {
+            "id": user_id(client, busy), "first_name": "Test", "open": 1, "solved": 2},
+        user_id(client, idle): {
+            "id": user_id(client, idle), "first_name": "Test", "open": 0, "solved": 0},
+    }
+
+
+# Only an admin may read the numbers
+def test_summary_is_admin_only(client, make_org, add_user, superadmin):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    for headers in (agent, acme.user, superadmin):
+        assert client.get("/tickets/summary", headers=headers).status_code == 403
+    assert client.get("/tickets/summary").status_code == 401

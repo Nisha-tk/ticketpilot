@@ -20,7 +20,7 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | POST, GET /tenants, DELETE /tenants/{id} | superadmin |
 | POST /tickets | admin, agent, user |
 | GET /tickets, /tickets/stats, /tickets/{id}, POST /tickets/{id}/suggest | admin, agent, user |
-| GET /tickets/{id}/similar | admin |
+| GET /tickets/{id}/similar, /tickets/summary | admin |
 | POST /tickets/{id}/escalate | admin, agent (own ticket), user |
 | PATCH /tickets/{id}/assign | admin |
 | PATCH /tickets/{id}/resolve | agent (assigned only) |
