@@ -27,6 +27,7 @@ class TicketRead(BaseModel):
     description: str
     status: TicketStatus
     resolution: str | None
+    solved_by_ai: bool
     created_at: datetime
 
 
@@ -47,6 +48,7 @@ class TicketFilter(BaseModel):
     created_from: datetime | None = None
     created_to: datetime | None = None
     mine: bool = False  # only tickets the caller raised
+    assigned_to: UUID | None = None  # one agent's tickets (admin only)
 
 
 # One page of tickets

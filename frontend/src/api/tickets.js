@@ -1,3 +1,4 @@
+import { PAGE_MAX } from "../constants";
 import { request } from "./client";
 
 // Visible tickets; mine keeps only the ones the caller raised
@@ -26,3 +27,10 @@ export const confirmFix = (token, id) =>
 // "Not solved": send to support
 export const escalateTicket = (token, id) =>
   request(`/tickets/${id}/escalate`, { method: "POST", token });
+
+// The admin's numbers
+export const getSummary = (token) => request("/tickets/summary", { token });
+
+// Tickets assigned to one agent (admin only)
+export const listAgentTickets = (token, agentId) =>
+  request(`/tickets?assigned_to=${agentId}&limit=${PAGE_MAX}`, { token });

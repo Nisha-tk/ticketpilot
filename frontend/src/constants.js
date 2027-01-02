@@ -9,3 +9,6 @@ export const STATUS_LABELS = {
   resolved: "Resolved",
   closed: "Closed",
 };
+
+// Most rows one request may return
+export const PAGE_MAX = 100;

@@ -2,6 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-route
 import Header from "./components/Header";
 import AuthProvider from "./context/AuthProvider";
 import { useAuth } from "./context/auth-context";
+import AgentTicketsPage from "./pages/AgentTicketsPage";
+import DashboardPage from "./pages/DashboardPage";
+import DocumentsPage from "./pages/DocumentsPage";
 import LoginPage from "./pages/LoginPage";
 import NewTicketPage from "./pages/NewTicketPage";
 import TicketDetailPage from "./pages/TicketDetailPage";
@@ -21,7 +24,7 @@ function Screen() {
 
   return (
     <div className="page">
-      <Header user={user} onLogout={signOut} />
+      <Header user={user} onLogout={signOut} onGo={navigate} />
       <main>
         {hasTickets && (
           <Routes>
@@ -34,6 +37,17 @@ function Screen() {
                              onCreated={(id) => navigate(`/tickets/${id}`, { replace: true })} />} />
             <Route path="/tickets/:id" element={
               <TicketDetailPage token={token} user={user} />} />
+            {/* Admin pages: for other roles these addresses lead back to the list */}
+            {user.role === "admin" && (
+              <>
+                <Route path="/dashboard" element={
+                  <DashboardPage token={token} onOpenAgent={(id) => navigate(`/agents/${id}`)} />} />
+                <Route path="/agents/:id" element={
+                  <AgentTicketsPage token={token} onOpen={(id) => navigate(`/tickets/${id}`)} />} />
+                <Route path="/documents" element={
+                  <DocumentsPage token={token} onOpenTicket={(id) => navigate(`/tickets/${id}`)} />} />
+              </>
+            )}
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         )}

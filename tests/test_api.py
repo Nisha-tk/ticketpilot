@@ -511,3 +511,49 @@ def test_summary_is_admin_only(client, make_org, add_user, superadmin):
     for headers in (agent, acme.user, superadmin):
         assert client.get("/tickets/summary", headers=headers).status_code == 403
     assert client.get("/tickets/summary").status_code == 401
+
+
+# An admin lists one agent's tickets: unfinished first, AI-solved ones marked
+def test_admin_filters_by_agent(client, make_org, add_user):
+    acme, rival = make_org("Acme"), make_org("Other")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    older, newer = make_ticket(client, acme.user), make_ticket(client, acme.user)
+    make_ticket(client, acme.user)  # nobody's
+    set_work(client, older, TicketStatus.IN_PROGRESS, agent)
+    set_work(client, newer, TicketStatus.RESOLVED, agent)
+    params = {"assigned_to": user_id(client, agent)}
+
+    page = client.get("/tickets", headers=acme.admin, params=params).json()["data"]
+    assert [t["id"] for t in page["items"]] == [older["id"], newer["id"]]
+    assert page["total"] == 2
+    assert page["items"][0]["solved_by_ai"] is False
+
+    assert client.get("/tickets", headers=rival.admin, params=params).json()["data"]["total"] == 0
+    for headers in (agent, acme.user):
+        for path in ("/tickets", "/tickets/stats"):
+            assert client.get(path, headers=headers, params=params).status_code == 403
+
+
+# One row per file and ticket, for the admin's own organisation only
+def test_admin_lists_documents(client, make_org, add_user, superadmin):
+    acme, rival = make_org("Acme"), make_org("Other")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    files = {"file": ("big.txt", b"Restart the VPN. " * 200)}  # several pieces
+    assert client.post("/documents", headers=acme.admin, files=files).status_code == 202
+    upload_vpn_note(client, acme.admin, "note.txt", ticket_id=ticket["id"])
+    upload_vpn_note(client, rival.admin, "secret.txt")
+
+    page = client.get("/documents", headers=acme.admin).json()["data"]
+    assert page["total"] == 2
+    assert page["items"] == [
+        {"filename": "big.txt", "ticket_id": None, "ticket_title": None, "uploaded_by": "Test"},
+        {"filename": "note.txt", "ticket_id": ticket["id"], "ticket_title": "VPN down",
+         "uploaded_by": "Test"},
+    ]
+    second = client.get("/documents", headers=acme.admin, params={"limit": 1, "offset": 1})
+    assert [d["filename"] for d in second.json()["data"]["items"]] == ["note.txt"]
+
+    for headers in (agent, acme.user, superadmin):
+        assert client.get("/documents", headers=headers).status_code == 403
+    assert client.get("/documents").status_code == 401

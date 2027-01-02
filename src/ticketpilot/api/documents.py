@@ -1,21 +1,33 @@
-# Document upload (admin and agents)
+# Document upload (admin and agents) and list (admin)
 import base64
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, UploadFile, status
+from fastapi import APIRouter, Depends, Query, UploadFile, status
 from kombu.exceptions import OperationalError
 from sqlalchemy.orm import Session
 
 from ticketpilot import tasks
-from ticketpilot.api.deps import staff
-from ticketpilot.core.constants import ErrorCode, Message
+from ticketpilot.api.deps import admin_only, staff
+from ticketpilot.core.constants import ErrorCode, Message, Pagination
 from ticketpilot.core.database import get_db
 from ticketpilot.core.exceptions import AppError
 from ticketpilot.core.responses import ApiResponse, ok
 from ticketpilot.models import User
+from ticketpilot.schemas.document import DocumentPage
 from ticketpilot.services import document_service
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+# Every uploaded file of the admin's organisation
+@router.get("", response_model=ApiResponse[DocumentPage])
+def list_documents(
+    limit: int = Query(Pagination.DEFAULT_SIZE, ge=1, le=Pagination.MAX_SIZE),
+    offset: int = Query(0, ge=0),
+    user: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    return ok(Message.LOADED, document_service.list_documents(db, user, limit, offset))
 
 
 # Validate, then queue

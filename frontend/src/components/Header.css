@@ -5,6 +5,7 @@
   border-top: 3px solid var(--accent); box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
 }
 .brand { font: 1.35rem var(--heading); color: var(--accent); }
+.header-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .header-user { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; font-size: 0.85rem; }
 .role {
   padding: 0.1rem 0.45rem; border: 1px solid currentColor; border-radius: 99px;
