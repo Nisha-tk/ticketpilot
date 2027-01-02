@@ -7,6 +7,7 @@ import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import LoginPage from "./pages/LoginPage";
 import NewTicketPage from "./pages/NewTicketPage";
+import PeoplePage from "./pages/PeoplePage";
 import TicketDetailPage from "./pages/TicketDetailPage";
 import TicketsPage from "./pages/TicketsPage";
 
@@ -44,6 +45,7 @@ function Screen() {
                   <DashboardPage token={token} onOpenAgent={(id) => navigate(`/agents/${id}`)} />} />
                 <Route path="/agents/:id" element={
                   <AgentTicketsPage token={token} onOpen={(id) => navigate(`/tickets/${id}`)} />} />
+                <Route path="/people" element={<PeoplePage token={token} />} />
                 <Route path="/documents" element={
                   <DocumentsPage token={token} onOpenTicket={(id) => navigate(`/tickets/${id}`)} />} />
               </>

@@ -2,10 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getMe, logout } from "./api/auth";
 import { getSummary, listTickets } from "./api/tickets";
+import { listUsers } from "./api/users";
 import App from "./App";
 
 vi.mock("./api/auth");
 vi.mock("./api/tickets");
+vi.mock("./api/users");
 
 beforeEach(() => {
   localStorage.setItem("token", "abc");
@@ -49,5 +51,23 @@ test.each(["agent", "user"])("%s gets no admin links or pages", async (role) => 
   render(<App />);
   expect(await screen.findByRole("button", { name: "New ticket" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Dashboard" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "People" })).not.toBeInTheDocument();
   expect(getSummary).not.toHaveBeenCalled();
+});
+
+test("an admin can open the people page", async () => {
+  window.history.pushState({}, "", "/");
+  listUsers.mockResolvedValue({ data: [] });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "People" }));
+  expect(await screen.findByText("No agents yet.")).toBeInTheDocument();
+});
+
+test.each(["agent", "user"])("%s gets no people page from its address", async (role) => {
+  window.history.pushState({}, "", "/people");
+  getMe.mockResolvedValue({ data: { first_name: "Nisha", role } });
+  listUsers.mockClear();
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "New ticket" })).toBeInTheDocument();
+  expect(listUsers).not.toHaveBeenCalled();
 });

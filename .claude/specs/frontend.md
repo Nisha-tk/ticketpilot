@@ -6,10 +6,11 @@ React + Vite in JavaScript, react-router-dom, Vitest + Testing Library. Port 517
 Login, saved session, header with logout, ticket list, ticket detail (Ask AI, Not solved),
 new ticket form, All/My tickets tabs (admin),
 resolve on ticket detail, "This solved it" under the AI answer,
-admin dashboard, one agent's tickets, documents list.
+admin dashboard, one agent's tickets, documents list,
+admin people page (list and add agents and users), agent picker on ticket detail (admin).
 
 ## Not built
-Reassign, people, organisations, document upload,
+Organisations, document upload,
 change password, filters and pages.
 
 ## Rules

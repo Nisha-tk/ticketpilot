@@ -557,3 +557,75 @@ def test_admin_lists_documents(client, make_org, add_user, superadmin):
     for headers in (agent, acme.user, superadmin):
         assert client.get("/documents", headers=headers).status_code == 403
     assert client.get("/documents").status_code == 401
+
+
+# Only an admin may list people or move a ticket
+def test_people_and_reassign_are_admin_only(client, make_org, add_user, superadmin):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    url = f"/tickets/{ticket['id']}/assign"
+    body = {"agent_id": user_id(client, agent)}
+
+    for headers in (agent, acme.user, superadmin):
+        assert client.get("/users", headers=headers).status_code == 403
+        assert client.patch(url, headers=headers, json=body).status_code == 403
+
+
+# An admin adds agents and users to their own organisation only
+def test_admin_adds_people_to_own_organisation_only(client, make_org):
+    acme, rival = make_org("Acme"), make_org("Other")
+    body = {"email": "new@acme.com", "first_name": "New", "password": PASSWORD}
+
+    for role in ("admin", "superadmin"):
+        response = client.post("/users", headers=acme.admin, json={**body, "role": role})
+        assert response.status_code == 403
+
+    # Naming another organisation changes nothing
+    response = client.post("/users", headers=acme.admin,
+                           json={**body, "role": "user", "tenant_id": rival.id})
+    assert response.status_code == 201
+    assert response.json()["data"]["tenant_id"] == acme.id
+
+
+# Another organisation's people are neither listed nor assignable
+def test_other_organisation_people_stay_hidden(client, make_org, add_user):
+    acme, rival = make_org("Acme"), make_org("Other")
+    outsider = add_user(rival.admin, "agent@other.com", "agent")
+    ticket = make_ticket(client, acme.user)
+
+    agents = client.get("/users", headers=acme.admin, params={"role": "agent"}).json()["data"]
+    assert agents == []
+    response = client.patch(f"/tickets/{ticket['id']}/assign", headers=acme.admin,
+                            json={"agent_id": user_id(client, outsider)})
+    assert response.status_code == 400
+
+
+# Reassigning starts work on an open ticket; a finished one cannot move
+def test_reassign_by_status(client, make_org, add_user):
+    acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    ticket = make_ticket(client, acme.user)
+    url = f"/tickets/{ticket['id']}/assign"
+    body = {"agent_id": user_id(client, agent)}
+    assert ticket["status"] == "open"
+
+    moved = client.patch(url, headers=acme.admin, json=body).json()["data"]
+    assert moved["status"] == "in_progress"
+    assert moved["assigned_to_id"] == body["agent_id"]
+
+    for status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        set_work(client, ticket, status, agent)
+        assert client.patch(url, headers=acme.admin, json=body).status_code == 409
+
+
+# A used email or a short password adds nobody
+def test_refused_person_is_not_added(client, make_org):
+    acme = make_org("Acme")
+    body = {"email": "user@acme.com", "first_name": "New", "password": PASSWORD, "role": "user"}
+    assert client.post("/users", json=body, headers=acme.admin).status_code == 409
+
+    short = {**body, "email": "new@acme.com", "password": "short"}
+    assert client.post("/users", json=short, headers=acme.admin).status_code == 422
+
+    assert len(client.get("/users", headers=acme.admin).json()["data"]) == 2

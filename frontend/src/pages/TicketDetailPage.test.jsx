@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
-import { confirmFix, escalateTicket, getTicket, resolveTicket, suggestFix } from "../api/tickets";
+import {
+  confirmFix, escalateTicket, getTicket, reassignTicket, resolveTicket, suggestFix,
+} from "../api/tickets";
+import { listUsers } from "../api/users";
 import TicketDetailPage from "./TicketDetailPage";
 
 vi.mock("../api/tickets");
+vi.mock("../api/users");
 
 const ticket = { id: "1", title: "VPN down", description: "x", status: "open" };
 
@@ -22,6 +26,7 @@ function open(user = { id: "u1", role: "user" }) {
 beforeEach(() => {
   vi.resetAllMocks();
   getTicket.mockResolvedValue({ data: ticket });
+  listUsers.mockResolvedValue({ data: [{ id: "g1", first_name: "Asha", email: "asha@acme.test" }] });
 });
 
 test("shows the AI suggestion", async () => {
@@ -151,4 +156,47 @@ test("shows another error and keeps the button", async () => {
   fireEvent.click(solvedButton());
   expect(await screen.findByRole("alert")).toHaveTextContent("Server is down");
   expect(solvedButton()).toBeEnabled();
+});
+
+// Who gets the agent picker, by person and status
+test.each([
+  ["admin, open", admin, "open", true],
+  ["admin, escalated", admin, "escalated", true],
+  ["admin, in progress", admin, "in_progress", true],
+  ["admin, resolved", admin, "resolved", false],
+  ["admin, closed", admin, "closed", false],
+  ["agent", agent, "in_progress", false],
+  ["user", user, "open", false],
+])("Agent picker: %s", async (_, person, status, shown) => {
+  getTicket.mockResolvedValue({ data: { ...ticket, status } });
+  open(person);
+  await screen.findByText("VPN down");
+  expect(screen.queryByText("Assigned to:") !== null).toBe(shown);
+  expect(listUsers.mock.calls.length > 0).toBe(shown);
+});
+
+// Picks Asha and presses Assign
+async function assignAsha() {
+  open(admin);
+  fireEvent.change(await screen.findByLabelText("New agent"), { target: { value: "g1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+}
+
+test("shows the new agent and status after assigning", async () => {
+  getTicket.mockResolvedValueOnce({ data: ticket }).mockResolvedValue({ data: mine });
+  reassignTicket.mockResolvedValue({});
+  await assignAsha();
+  expect(await screen.findByText("In progress")).toBeInTheDocument();
+  expect(screen.getByText("Asha")).toBeInTheDocument();
+  expect(reassignTicket).toHaveBeenCalledWith("abc", "1", "g1");
+});
+
+test("reloads and explains when it was finished before assigning", async () => {
+  getTicket.mockResolvedValueOnce({ data: ticket }).mockResolvedValue({ data: done });
+  reassignTicket.mockRejectedValue(
+    Object.assign(new Error("Ticket is already finished"), { status: 409 }));
+  await assignAsha();
+  expect(await screen.findByRole("alert")).toHaveTextContent("already finished");
+  expect(screen.getByText("Resolved")).toBeInTheDocument();
+  expect(screen.queryByLabelText("New agent")).not.toBeInTheDocument();
 });
