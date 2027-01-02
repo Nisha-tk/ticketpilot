@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { escalateTicket, getTicket, suggestFix } from "../api/tickets";
+import { confirmFix, escalateTicket, getTicket, suggestFix } from "../api/tickets";
 import ResolveForm from "../components/ResolveForm";
 import { STATUS_LABELS } from "../constants";
 import "../components/TicketCard.css";
@@ -12,6 +12,7 @@ export default function TicketDetailPage({ token, user }) {
   const [resolving, setResolving] = useState(false); // is the fix box open?
   const [ticket, setTicket] = useState(null);
   const [suggestion, setSuggestion] = useState("");
+  const [canConfirm, setCanConfirm] = useState(false); // may they press "This solved it"?
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,9 +42,27 @@ export default function TicketDetailPage({ token, user }) {
     run(async () => {
       const { data } = await suggestFix(token, id);
       setSuggestion(data.suggestion);
+      setCanConfirm(data.can_confirm);
     });
 
   const notSolved = () => run(() => escalateTicket(token, id));
+
+  // "This solved it": finish the ticket with the answer the server saved
+  async function solved() {
+    let refused = "";
+    await run(async () => {
+      try {
+        await confirmFix(token, id);
+        setSuggestion(""); // the same text now shows as the fix
+      } catch (err) {
+        // 409 means the ticket changed: let run() reload it, then say why
+        if (err.status !== 409) throw err;
+        refused = err.message;
+      }
+      setCanConfirm(false);
+    });
+    if (refused) setError(refused);
+  }
 
   // After saving: close the box and reload, so the page shows the fix
   function resolved() {
@@ -90,6 +109,9 @@ export default function TicketDetailPage({ token, user }) {
       {busy && <p>Working...</p>}
       {error && <p role="alert">{error}</p>}
       {suggestion && <p className="suggestion">{suggestion}</p>}
+      {canConfirm && active && (
+        <button onClick={solved} disabled={busy}>This solved it</button>
+      )}
     </section>
   );
 }

@@ -2,10 +2,10 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, not_, or_, select, update
 from sqlalchemy.orm import Session
 
-from ticketpilot.core.constants import TicketGroupBy, TicketStatus
+from ticketpilot.core.constants import FINISHED_STATUSES, TicketGroupBy, TicketStatus
 from ticketpilot.models import Ticket
 from ticketpilot.schemas.ticket import TicketFilter
 
@@ -92,6 +92,8 @@ def find_similar(db: Session, ticket: Ticket, limit: int, resolved_only: bool = 
                   Ticket.embedding.is_not(None)]
     if resolved_only:
         conditions.append(Ticket.resolution.is_not(None))
+        # A confirmed AI fix built from one ticket's files stays with that ticket
+        conditions.append(not_(and_(Ticket.solved_by_ai, Ticket.ai_answer_used_files)))
     stmt = select(Ticket, distance).where(*conditions).order_by(distance).limit(limit)
     return db.execute(stmt).all()
 
@@ -124,6 +126,27 @@ def assign(db: Session, ticket: Ticket, agent_id: UUID) -> None:
     ticket.assigned_to_id = agent_id
     ticket.status = TicketStatus.IN_PROGRESS
     db.flush()
+
+
+# Changes a ticket only while it is unfinished; False means nothing changed
+def _update_unfinished(db: Session, ticket: Ticket, *conditions, **values) -> bool:
+    stmt = (update(Ticket)
+            .where(Ticket.tenant_id == ticket.tenant_id, Ticket.id == ticket.id,
+                   Ticket.status.not_in(FINISHED_STATUSES), *conditions)
+            .values(**values))
+    return db.execute(stmt).rowcount == 1
+
+
+# Keeps the AI answer the raiser saw; None clears it
+def save_ai_answer(db: Session, ticket: Ticket, answer: str | None, used_files: bool) -> bool:
+    return _update_unfinished(db, ticket, ai_answer=answer, ai_answer_used_files=used_files)
+
+
+# Resolves with the saved AI answer; False if it is gone or the ticket is finished
+def confirm_ai_answer(db: Session, ticket: Ticket) -> bool:
+    return _update_unfinished(db, ticket, Ticket.ai_answer.is_not(None),
+                              resolution=Ticket.ai_answer, status=TicketStatus.RESOLVED,
+                              solved_by_ai=True)
 
 
 # Records the fix

@@ -75,6 +75,13 @@ def escalate(ticket_id: UUID, user: User = Depends(tenant_member), db: Session =
     return ok(Message.ESCALATED, ticket_service.escalate_ticket(db, user, ticket_id))
 
 
+# "This solved it": no body, the server uses its own saved answer
+@router.post("/{ticket_id}/confirm-fix", response_model=ApiResponse[TicketRead])
+def confirm_fix(ticket_id: UUID, user: User = Depends(tenant_member),
+                db: Session = Depends(get_db)):
+    return ok(Message.UPDATED, ticket_service.confirm_fix(db, user, ticket_id))
+
+
 # Move to another agent (admin)
 @router.patch("/{ticket_id}/assign", response_model=ApiResponse[TicketRead])
 def reassign(ticket_id: UUID, data: TicketReassign, user: User = Depends(admin_only),

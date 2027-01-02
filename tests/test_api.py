@@ -362,3 +362,99 @@ def test_mine_filter(client, make_org):
     assert listed(mine=True) == (1, {own["id"]})
     stats = client.get("/tickets/stats", headers=acme.admin, params={"mine": True}).json()["data"]
     assert sum(row["count"] for row in stats) == 1
+
+# Makes the fake AI reply with this text
+def set_reply(monkeypatch, content):
+    reply = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+    llm = SimpleNamespace(chat=SimpleNamespace(
+        completions=SimpleNamespace(create=lambda **k: reply)))
+    monkeypatch.setattr("ticketpilot.services.suggestion_service.OpenAI", lambda **k: llm)
+
+
+# Uploads a VPN document, general unless a ticket is given
+def upload_vpn_note(client, admin, name, **params):
+    files = {"file": (name, b"Restart the VPN")}
+    assert client.post("/documents", headers=admin, files=files, params=params).status_code == 202
+
+
+# Every kind of raiser can confirm from every unfinished status
+@pytest.mark.parametrize("role", ["user", "agent", "admin"])
+@pytest.mark.parametrize("status", ["open", "escalated", "in_progress"])
+def test_raiser_confirms_fix(client, make_org, add_user, role, status):
+    acme = make_org("Acme")
+    raiser = {"user": acme.user, "admin": acme.admin}.get(role)
+    if role == "agent":
+        raiser = add_user(acme.admin, "raiser@acme.com", "agent")
+    # With another agent an escalated ticket is assigned; without one it waits
+    if status == "in_progress":
+        add_user(acme.admin, "agent@acme.com", "agent")
+    upload_vpn_note(client, acme.admin, "general.txt")
+    url = f"/tickets/{make_ticket(client, raiser)['id']}"
+    if status != "open":
+        client.post(f"{url}/escalate", headers=raiser)
+    assert client.get(url, headers=raiser).json()["data"]["status"] == status
+
+    asked = client.post(f"{url}/suggest", headers=raiser).json()["data"]
+    assert asked["can_confirm"] is True
+    # Any text sent by the browser is ignored
+    done = client.post(f"{url}/confirm-fix", headers=raiser, json={"resolution": "Hacked"})
+    assert done.status_code == 200, done.text
+    assert done.json()["data"]["status"] == "resolved"
+    assert done.json()["data"]["resolution"] == "fake fix"
+    assert client.post(f"{url}/confirm-fix", headers=raiser).status_code == 409
+
+
+# Only the raiser confirms, and only what the raiser saw
+def test_only_raiser_confirms(client, make_org, add_user, monkeypatch):
+    acme, rival = make_org("Acme"), make_org("Other")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
+    second = add_user(acme.admin, "second@acme.com", "user")
+    upload_vpn_note(client, acme.admin, "general.txt")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    client.post(f"{url}/escalate", headers=acme.user)
+    client.post(f"{url}/suggest", headers=acme.user)
+
+    set_reply(monkeypatch, "Something else")
+    for other in (acme.admin, agent):
+        asked = client.post(f"{url}/suggest", headers=other).json()["data"]
+        assert asked["can_confirm"] is False
+        assert client.post(f"{url}/confirm-fix", headers=other).status_code == 403
+    for stranger in (second, rival.user, rival.admin):
+        assert client.post(f"{url}/confirm-fix", headers=stranger).status_code == 404
+
+    done = client.post(f"{url}/confirm-fix", headers=acme.user).json()["data"]
+    assert done["resolution"] == "fake fix"
+    assert "ai_answer" not in done
+
+
+# "No fix" and "more details" replies clear the saved answer
+@pytest.mark.parametrize("reply", [Suggestion.FALLBACK_MESSAGE, Suggestion.MORE_INFO_MESSAGE])
+def test_nothing_to_confirm(client, make_org, monkeypatch, reply):
+    acme = make_org("Acme")
+    upload_vpn_note(client, acme.admin, "general.txt")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    assert client.post(f"{url}/confirm-fix", headers=acme.user).status_code == 409
+
+    client.post(f"{url}/suggest", headers=acme.user)
+    set_reply(monkeypatch, reply)
+    asked = client.post(f"{url}/suggest", headers=acme.user).json()["data"]
+    assert asked["can_confirm"] is False
+    assert client.post(f"{url}/confirm-fix", headers=acme.user).status_code == 409
+
+
+# A confirmed fix built from the ticket's own files is not reused; others are
+@pytest.mark.parametrize("own_file", [True, False])
+def test_confirmed_fix_reuse(client, make_org, own_file):
+    acme = make_org("Acme")
+    first = make_ticket(client, acme.user)
+    url = f"/tickets/{first['id']}"
+    params = {"ticket_id": first["id"]} if own_file else {}
+    upload_vpn_note(client, acme.admin, "note.txt", **params)
+    client.post(f"{url}/suggest", headers=acme.user)
+    assert client.post(f"{url}/confirm-fix", headers=acme.user).status_code == 200
+    # Asking again on the finished ticket must not change what was recorded
+    assert client.post(f"{url}/suggest", headers=acme.user).json()["data"]["can_confirm"] is False
+
+    later = make_ticket(client, acme.user)
+    asked = client.post(f"/tickets/{later['id']}/suggest", headers=acme.user).json()["data"]
+    assert (first["id"] in asked["based_on"]) is not own_file

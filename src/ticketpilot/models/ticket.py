@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ticketpilot.core.constants import Embedding, TicketStatus
@@ -28,6 +28,15 @@ class Ticket(Base):
     description: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(30), default=TicketStatus.OPEN)
     resolution: Mapped[str | None] = mapped_column(Text)
+
+    # Last real AI answer shown to the raiser; empty when there is none
+    ai_answer: Mapped[str | None] = mapped_column(Text)
+
+    # Did that answer use files uploaded for this ticket only?
+    ai_answer_used_files: Mapped[bool] = mapped_column(default=False, server_default=false())
+
+    # Did the raiser confirm the AI answer as the fix?
+    solved_by_ai: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     # Meaning of the ticket text, used for similar-ticket search
     embedding: Mapped[list[float] | None] = mapped_column(Vector(Embedding.DIMENSIONS))
