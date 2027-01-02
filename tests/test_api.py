@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from conftest import PASSWORD, TestSession
 
-from ticketpilot.core.constants import Suggestion
+from ticketpilot.core.constants import Suggestion, TicketStatus
 from ticketpilot.models import Ticket
 
 
@@ -26,6 +26,14 @@ def user_id(client, headers) -> str:
 def set_creator(client, ticket, headers):
     with TestSession() as db:
         db.get(Ticket, UUID(ticket["id"])).created_by_id = UUID(user_id(client, headers))
+        db.commit()
+
+
+# Gives a ticket a past fix directly, for tests that only need history
+def set_resolved(ticket, resolution):
+    with TestSession() as db:
+        row = db.get(Ticket, UUID(ticket["id"]))
+        row.status, row.resolution = TicketStatus.RESOLVED, resolution
         db.commit()
 
 
@@ -71,8 +79,7 @@ def test_least_busy(client, make_org, add_user):
 def test_suggest(client, make_org):
     acme = make_org("Acme")
     old = make_ticket(client, acme.admin)
-    client.patch(f"/tickets/{old['id']}/resolve", headers=acme.admin,
-                 json={"resolution": "Updated the VPN client"})
+    set_resolved(old, "Updated the VPN client")
 
     new = make_ticket(client, acme.user, "VPN drops", "my VPN disconnects every few minutes now")
     result = client.post(f"/tickets/{new['id']}/suggest", headers=acme.user).json()["data"]
@@ -98,16 +105,32 @@ def test_similar_is_admin_only(client, make_org, add_user):
 
 
 # A finished ticket keeps its first fix
-def test_resolve_only_once(client, make_org):
+def test_resolve_only_once(client, make_org, add_user):
     acme = make_org("Acme")
+    agent = add_user(acme.admin, "agent@acme.com", "agent")
     url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    client.post(f"{url}/escalate", headers=acme.user)
 
     def resolve(text):
-        return client.patch(f"{url}/resolve", headers=acme.admin, json={"resolution": text})
+        return client.patch(f"{url}/resolve", headers=agent, json={"resolution": text})
 
     assert resolve("First fix").status_code == 200
     assert resolve("Second fix").status_code == 409
     assert client.get(url, headers=acme.admin).json()["data"]["resolution"] == "First fix"
+
+
+# An admin manages tickets but cannot resolve them
+def test_admin_cannot_resolve(client, make_org, add_user):
+    acme = make_org("Acme")
+    add_user(acme.admin, "agent@acme.com", "agent")
+    url = f"/tickets/{make_ticket(client, acme.user)['id']}"
+    client.post(f"{url}/escalate", headers=acme.user)
+
+    response = client.patch(f"{url}/resolve", headers=acme.admin, json={"resolution": "Done"})
+    assert response.status_code == 403
+    ticket = client.get(url, headers=acme.admin).json()["data"]
+    assert ticket["status"] == "in_progress"
+    assert ticket["resolution"] is None
 
 
 # An empty or slightly changed fallback reply still sends the ticket to support
@@ -127,8 +150,7 @@ def test_suggest_tolerant_fallback(client, make_org, monkeypatch, reply):
 
     acme = make_org("Acme")
     old = make_ticket(client, acme.admin)
-    client.patch(f"/tickets/{old['id']}/resolve", headers=acme.admin,
-                 json={"resolution": "Updated the VPN client"})
+    set_resolved(old, "Updated the VPN client")
     url = f"/tickets/{make_ticket(client, acme.user)['id']}"
 
     response = client.post(f"{url}/suggest", headers=acme.user)

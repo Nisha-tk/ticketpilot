@@ -32,7 +32,8 @@ documents, and sends the ticket to a human agent when it cannot help.
 
 ## Roles
 - superadmin: creates tenants and tenant admins. No tickets. Created only by script.
-- admin: all tickets of own tenant; creates tickets, agents and users; uploads documents.
+- admin: manager. Sees all tickets of own tenant; never resolves. Reassigns; creates tickets,
+  agents and users; uploads documents.
 - agent: creates tickets; sees ONLY tickets assigned to them or raised by them; resolves and
   uploads documents only for assigned tickets. Never assigned a ticket they raised.
 - user: creates and sees only own tickets.

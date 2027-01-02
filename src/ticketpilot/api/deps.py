@@ -34,5 +34,6 @@ def require_role(*roles: Role):
 superadmin_only = require_role(Role.SUPERADMIN)
 admin_only = require_role(Role.ADMIN)
 staff = require_role(Role.ADMIN, Role.AGENT)
+agent_only = require_role(Role.AGENT)
 tenant_member = require_role(Role.ADMIN, Role.AGENT, Role.USER)
 user_managers = require_role(Role.SUPERADMIN, Role.ADMIN)

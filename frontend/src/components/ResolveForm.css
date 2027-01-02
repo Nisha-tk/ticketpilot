@@ -1,0 +1,8 @@
+/* The fix box on the ticket page; its buttons use the .detail button style */
+.resolve { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
+.resolve label { display: flex; flex-direction: column; gap: 0.3rem; }
+.resolve textarea {
+  padding: 0.6rem; font: 0.95rem Inter, sans-serif; background: var(--field); color: var(--text);
+  border: 1px dashed var(--text); border-radius: 4px; resize: vertical;
+}
+.resolve p { margin: 0; color: #8f1d35; font-weight: 600; }

@@ -33,7 +33,7 @@ function Screen() {
               <NewTicketPage token={token} onCancel={() => navigate("/")}
                              onCreated={(id) => navigate(`/tickets/${id}`, { replace: true })} />} />
             <Route path="/tickets/:id" element={
-              <TicketDetailPage token={token} />} />
+              <TicketDetailPage token={token} user={user} />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         )}
