@@ -10,11 +10,14 @@ Agreed role changes. Until a feature is merged, CLAUDE.md still describes the cu
       organisation for superadmin. Superadmin read-only endpoints under /tenants/{id}:
       its admins, agents, tickets and one ticket. Test that superadmin cannot change them.
 - [x] 4. New ticket form (all three tenant roles)
-- [ ] 5. Resolve on ticket detail (admin, assigned agent)
+- [x] 5. Resolve on ticket detail (assigned agent only)
+- [ ] 5a. "This solved it": the raiser confirms the AI fix; the server saves its own answer
+- [ ] 5b. Admin numbers (backend): total, by status, open and solved per agent
+- [ ] 5c. Admin pages: dashboard, agents and their tickets, documents list
 - [ ] 6. People page (admin) and reassign
 - [ ] 7. Organisations page (superadmin): list and create; click one to see its admins, agents
       and tickets (read-only). Add `is_active` to TenantRead
 - [ ] 8. Dashboard with the numbers from 3
 - [ ] 9. Document upload, change password, filters and pages
 
-Kept as is: admin can still reassign and resolve. Superadmin cannot change tickets.
+Admin is a manager: can reassign, cannot resolve. Superadmin cannot change tickets.

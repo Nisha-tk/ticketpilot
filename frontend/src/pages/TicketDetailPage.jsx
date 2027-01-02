@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { escalateTicket, getTicket, suggestFix } from "../api/tickets";
+import ResolveForm from "../components/ResolveForm";
 import { STATUS_LABELS } from "../constants";
 import "../components/TicketCard.css";
 import "./TicketDetailPage.css";
 
-// One ticket with its actions
-export default function TicketDetailPage({ token }) {
+// One ticket with its actions; user is the logged-in person
+export default function TicketDetailPage({ token, user }) {
   const { id } = useParams();
+  const [resolving, setResolving] = useState(false); // is the fix box open?
   const [ticket, setTicket] = useState(null);
   const [suggestion, setSuggestion] = useState("");
   const [error, setError] = useState("");
@@ -43,11 +45,26 @@ export default function TicketDetailPage({ token }) {
 
   const notSolved = () => run(() => escalateTicket(token, id));
 
+  // After saving: close the box and reload, so the page shows the fix
+  function resolved() {
+    setResolving(false);
+    run(async () => {});
+  }
+
+  // Someone else resolved it first: reload, then say why
+  async function conflict(message) {
+    setResolving(false);
+    await run(async () => {});
+    setError(message);
+  }
+
   if (!ticket) return error ? <p role="alert">{error}</p> : <p>Loading...</p>;
 
   const active = !["resolved", "closed"].includes(ticket.status);
   // An agent only sees an open ticket if they raised it, so no role check is needed
   const canEscalate = ticket.status === "open";
+  // Only the agent the ticket is assigned to; the backend checks this again
+  const canResolve = active && user.role === "agent" && ticket.assigned_to_id === user.id;
 
   return (
     <section className="detail">
@@ -61,6 +78,14 @@ export default function TicketDetailPage({ token }) {
 
       {active && <button onClick={askAI} disabled={busy}>Ask AI</button>}
       {canEscalate && <button onClick={notSolved} disabled={busy}>Not solved</button>}
+
+      {canResolve && !resolving && (
+        <button onClick={() => setResolving(true)} disabled={busy}>Resolve</button>
+      )}
+      {canResolve && resolving && (
+        <ResolveForm token={token} ticketId={id} onResolved={resolved}
+                     onCancel={() => setResolving(false)} onConflict={conflict} />
+      )}
 
       {busy && <p>Working...</p>}
       {error && <p role="alert">{error}</p>}

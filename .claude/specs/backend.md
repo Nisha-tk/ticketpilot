@@ -23,7 +23,7 @@ FastAPI, SQLAlchemy, Alembic, Postgres + pgvector, Redis, Celery.
 | GET /tickets/{id}/similar | admin |
 | POST /tickets/{id}/escalate | admin, agent (own ticket), user |
 | PATCH /tickets/{id}/assign | admin |
-| PATCH /tickets/{id}/resolve | admin, agent (assigned only) |
+| PATCH /tickets/{id}/resolve | agent (assigned only) |
 | POST /documents?ticket_id= | admin, agent (ticket_id required, assigned only) |
 
 `GET /tickets` and `/tickets/stats` take `mine=true`: only tickets the caller raised.

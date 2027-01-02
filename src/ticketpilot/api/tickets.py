@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from ticketpilot.api.deps import admin_only, staff, tenant_member
+from ticketpilot.api.deps import admin_only, agent_only, tenant_member
 from ticketpilot.core.constants import Message, Pagination, SimilarSearch, TicketGroupBy
 from ticketpilot.core.database import get_db
 from ticketpilot.core.responses import ApiResponse, ok
@@ -83,9 +83,9 @@ def reassign(ticket_id: UUID, data: TicketReassign, user: User = Depends(admin_o
     return ok(Message.ASSIGNED, ticket)
 
 
-# Record the fix (staff)
+# Record the fix (assigned agent only; an admin manages but does not resolve)
 @router.patch("/{ticket_id}/resolve", response_model=ApiResponse[TicketRead])
-def resolve(ticket_id: UUID, data: TicketResolve, user: User = Depends(staff),
+def resolve(ticket_id: UUID, data: TicketResolve, user: User = Depends(agent_only),
             db: Session = Depends(get_db)):
     ticket = ticket_service.resolve_ticket(db, user, ticket_id, data.resolution)
     return ok(Message.UPDATED, ticket)

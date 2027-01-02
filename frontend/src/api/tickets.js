@@ -11,6 +11,10 @@ export const getTicket = (token, id) => request(`/tickets/${id}`, { token });
 export const createTicket = (token, ticket) =>
   request("/tickets", { method: "POST", token, body: ticket });
 
+// Record the fix and finish the ticket
+export const resolveTicket = (token, id, resolution) =>
+  request(`/tickets/${id}/resolve`, { method: "PATCH", token, body: { resolution } });
+
 // AI suggestion
 export const suggestFix = (token, id) =>
   request(`/tickets/${id}/suggest`, { method: "POST", token });
